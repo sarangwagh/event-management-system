@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ApiError, resolveMediaUrl } from "@/api/client";
 import { createEvent, fetchEvent, updateEvent, uploadImage } from "@/api/events";
 import { AppShell } from "@/components/layout/AppShell";
+import { LandingPageBuilder } from "@/components/builder/LandingPageBuilder";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -205,6 +206,8 @@ export function EventStudioPage() {
           <Loader2 className="h-5 w-5 animate-spin" />
           <span>Loading event...</span>
         </div>
+      ) : activeTab === "landing" && eventData ? (
+        <LandingPageBuilder event={eventData} />
       ) : activeTab !== "details" ? (
         <Card>
           <CardHeader>
