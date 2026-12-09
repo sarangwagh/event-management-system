@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { DashboardPage } from "@/pages/DashboardPage";
+import { EventStudioPage } from "@/pages/EventStudioPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { SignupPage } from "@/pages/SignupPage";
 
@@ -21,6 +22,8 @@ export default function App() {
           <Route path="/signup" element={<SignupPage />} />
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/events/new" element={<EventStudioPage />} />
+            <Route path="/events/:eventId/edit" element={<EventStudioPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

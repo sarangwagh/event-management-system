@@ -1,0 +1,431 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft, ImagePlus, Loader2, Save } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { z } from "zod";
+import { ApiError, resolveMediaUrl } from "@/api/client";
+import { createEvent, fetchEvent, updateEvent, uploadImage } from "@/api/events";
+import { AppShell } from "@/components/layout/AppShell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { EventSummary } from "@/types/events";
+
+const eventSchema = z
+  .object({
+    name: z.string().trim().min(3, "Event name must be at least 3 characters"),
+    category: z.string().trim().min(2, "Category is required"),
+    description: z.string().trim().min(10, "Description must be at least 10 characters"),
+    event_date: z.string().min(1, "Event date is required"),
+    start_time: z.string().min(1, "Start time is required"),
+    end_time: z.string().min(1, "End time is required"),
+    mode: z.enum(["online", "offline"]),
+    venue: z.string().trim().min(2, "Venue or joining platform is required"),
+    organizer_details: z.string().trim().min(2, "Organizer details are required"),
+    contact_info: z.string().trim().min(3, "Contact information is required"),
+    max_capacity: z.coerce.number().int().min(1, "Capacity must be at least 1"),
+  })
+  .refine((data) => data.end_time > data.start_time, {
+    message: "End time must be after start time",
+    path: ["end_time"],
+  });
+
+type EventFormValues = z.infer<typeof eventSchema>;
+type StudioTab = "details" | "landing" | "form" | "tickets" | "publish";
+
+export function EventStudioPage() {
+  const { eventId } = useParams();
+  const isEditing = Boolean(eventId);
+  const navigate = useNavigate();
+
+  const [activeTab, setActiveTab] = useState<StudioTab>("details");
+  const [eventData, setEventData] = useState<EventSummary | null>(null);
+  const [loading, setLoading] = useState<boolean>(isEditing);
+  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [uploadingField, setUploadingField] = useState<"banner" | "logo" | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<EventFormValues>({
+    resolver: zodResolver(eventSchema),
+    defaultValues: {
+      mode: "offline",
+      max_capacity: 100,
+      start_time: "10:00",
+      end_time: "17:00",
+    },
+  });
+
+  const selectedMode = watch("mode");
+
+  useEffect(() => {
+    if (!eventId) return;
+    setLoading(true);
+    fetchEvent(eventId)
+      .then((ev) => {
+        setEventData(ev);
+        setBannerUrl(ev.banner_url);
+        setLogoUrl(ev.logo_url);
+        reset({
+          name: ev.name,
+          category: ev.category,
+          description: ev.description,
+          event_date: ev.event_date,
+          start_time: ev.start_time.slice(0, 5),
+          end_time: ev.end_time.slice(0, 5),
+          mode: ev.mode,
+          venue: ev.venue,
+          organizer_details: ev.organizer_details,
+          contact_info: ev.contact_info,
+          max_capacity: ev.max_capacity,
+        });
+      })
+      .catch((err) => {
+        setServerError(err instanceof Error ? err.message : "Failed to load event");
+      })
+      .finally(() => setLoading(false));
+  }, [eventId, reset]);
+
+  async function handleImageUpload(
+    e: React.ChangeEvent<HTMLInputElement>,
+    field: "banner" | "logo"
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setServerError(null);
+    setUploadingField(field);
+    try {
+      const res = await uploadImage(file, "events");
+      if (field === "banner") setBannerUrl(res.url);
+      else setLogoUrl(res.url);
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : "Image upload failed");
+    } finally {
+      setUploadingField(null);
+    }
+  }
+
+  async function onSubmitDetails(values: EventFormValues) {
+    setServerError(null);
+    setSavedNotice(null);
+    const payload = {
+      ...values,
+      start_time: `${values.start_time}:00`.slice(0, 8),
+      end_time: `${values.end_time}:00`.slice(0, 8),
+      banner_url: bannerUrl,
+      logo_url: logoUrl,
+    };
+
+    try {
+      if (isEditing && eventId) {
+        const updated = await updateEvent(eventId, payload);
+        setEventData(updated);
+        setSavedNotice("Event details saved.");
+      } else {
+        const created = await createEvent(payload);
+        navigate(`/events/${created.id}/edit`, { replace: true });
+      }
+    } catch (err) {
+      setServerError(err instanceof ApiError ? err.message : "Unable to save event.");
+    }
+  }
+
+  const tabs: { id: StudioTab; label: string; enabled: boolean }[] = [
+    { id: "details", label: "1. Details & Media", enabled: true },
+    { id: "landing", label: "2. Landing Page", enabled: isEditing },
+    { id: "form", label: "3. Registration Form", enabled: isEditing },
+    { id: "tickets", label: "4. Tickets & Capacity", enabled: isEditing },
+    { id: "publish", label: "5. Preview & Publish", enabled: isEditing },
+  ];
+
+  return (
+    <AppShell>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link to="/dashboard">
+            <Button variant="outline" size="sm">
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </Button>
+          </Link>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+                {isEditing ? eventData?.name || "Edit Event" : "Create New Event"}
+              </h1>
+              {eventData && <Badge variant="secondary">{eventData.status}</Badge>}
+            </div>
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              Step-by-step Event Studio — configure details, landing page, form, and tickets.
+            </p>
+          </div>
+        </div>
+        {eventData && (
+          <Link to={`/events/${eventData.id}/manage`}>
+            <Button variant="outline" size="sm">
+              Go to Management Dashboard
+            </Button>
+          </Link>
+        )}
+      </div>
+
+      <div className="mb-6 flex flex-wrap gap-2 border-b pb-3">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            disabled={!tab.enabled}
+            onClick={() => setActiveTab(tab.id)}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              activeTab === tab.id
+                ? "bg-primary text-primary-foreground"
+                : tab.enabled
+                ? "bg-white text-slate-700 hover:bg-slate-100 border"
+                : "cursor-not-allowed bg-slate-100 text-slate-400"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center gap-2 py-12 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          <span>Loading event...</span>
+        </div>
+      ) : activeTab !== "details" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Next Builder Step</CardTitle>
+            <CardDescription>
+              Event details are saved. Remaining studio steps plug in as each module is built.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>Event Details &amp; Media</CardTitle>
+            <CardDescription>
+              Provide core information, schedule, venue, organizer details, and event visuals.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit(onSubmitDetails)} className="space-y-5" noValidate>
+              {serverError && (
+                <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {serverError}
+                </div>
+              )}
+              {savedNotice && (
+                <div className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                  {savedNotice}
+                </div>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="name">Event Name *</Label>
+                  <Input id="name" placeholder="TechFest 2027" {...register("name")} />
+                  {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="category">Category *</Label>
+                  <Input
+                    id="category"
+                    placeholder="Technology, Workshop, Hackathon..."
+                    {...register("category")}
+                  />
+                  {errors.category && (
+                    <p className="text-xs text-destructive">{errors.category.message}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="description">Event Description *</Label>
+                <Textarea
+                  id="description"
+                  placeholder="Describe what attendees will learn, build, or experience..."
+                  {...register("description")}
+                />
+                {errors.description && (
+                  <p className="text-xs text-destructive">{errors.description.message}</p>
+                )}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="event_date">Event Date *</Label>
+                  <Input id="event_date" type="date" {...register("event_date")} />
+                  {errors.event_date && (
+                    <p className="text-xs text-destructive">{errors.event_date.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="start_time">Start Time *</Label>
+                  <Input id="start_time" type="time" {...register("start_time")} />
+                  {errors.start_time && (
+                    <p className="text-xs text-destructive">{errors.start_time.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="end_time">End Time *</Label>
+                  <Input id="end_time" type="time" {...register("end_time")} />
+                  {errors.end_time && (
+                    <p className="text-xs text-destructive">{errors.end_time.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="max_capacity">Max Capacity *</Label>
+                  <Input id="max_capacity" type="number" min={1} {...register("max_capacity")} />
+                  {errors.max_capacity && (
+                    <p className="text-xs text-destructive">{errors.max_capacity.message}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="mode">Event Format *</Label>
+                  <select
+                    id="mode"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    {...register("mode")}
+                  >
+                    <option value="offline">Offline (In-Person)</option>
+                    <option value="online">Online (Virtual)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="venue">
+                    {selectedMode === "online" ? "Platform / Meeting Link *" : "Venue Address *"}
+                  </Label>
+                  <Input
+                    id="venue"
+                    placeholder={
+                      selectedMode === "online"
+                        ? "Zoom / Google Meet (link shared after registration)"
+                        : "Main Auditorium, Bengaluru"
+                    }
+                    {...register("venue")}
+                  />
+                  {errors.venue && <p className="text-xs text-destructive">{errors.venue.message}</p>}
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="organizer_details">Organizer Details *</Label>
+                  <Input
+                    id="organizer_details"
+                    placeholder="Hosted by TechClub Innovation Team"
+                    {...register("organizer_details")}
+                  />
+                  {errors.organizer_details && (
+                    <p className="text-xs text-destructive">{errors.organizer_details.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="contact_info">Contact Information *</Label>
+                  <Input
+                    id="contact_info"
+                    placeholder="events@techclub.org | +91 98765 43210"
+                    {...register("contact_info")}
+                  />
+                  {errors.contact_info && (
+                    <p className="text-xs text-destructive">{errors.contact_info.message}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid gap-6 rounded-lg border bg-slate-50 p-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="banner_upload">Event Banner Image</Label>
+                  <div className="flex items-center gap-3">
+                    {bannerUrl ? (
+                      <img
+                        src={resolveMediaUrl(bannerUrl) ?? ""}
+                        alt="Event banner preview"
+                        className="h-16 w-28 rounded-md border object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-28 items-center justify-center rounded-md border border-dashed bg-white text-muted-foreground">
+                        <ImagePlus className="h-5 w-5" />
+                      </div>
+                    )}
+                    <Input
+                      id="banner_upload"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={uploadingField === "banner"}
+                      onChange={(e) => handleImageUpload(e, "banner")}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="logo_upload">Event Logo Image</Label>
+                  <div className="flex items-center gap-3">
+                    {logoUrl ? (
+                      <img
+                        src={resolveMediaUrl(logoUrl) ?? ""}
+                        alt="Event logo preview"
+                        className="h-16 w-16 rounded-md border object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-md border border-dashed bg-white text-muted-foreground">
+                        <ImagePlus className="h-5 w-5" />
+                      </div>
+                    )}
+                    <Input
+                      id="logo_upload"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={uploadingField === "logo"}
+                      onChange={(e) => handleImageUpload(e, "logo")}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <Button type="submit" disabled={isSubmitting || uploadingField !== null}>
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="h-4 w-4" />
+                      {isEditing ? "Save Event Details" : "Create Event & Continue"}
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+    </AppShell>
+  );
+}
