@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Eye,
   EyeOff,
+  GripVertical,
   ImagePlus,
   Loader2,
   Monitor,
@@ -14,7 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { resolveMediaUrl } from "@/api/client";
 import { uploadImage } from "@/api/events";
@@ -246,6 +247,11 @@ export const LandingPageBuilder = forwardRef<
   const [notice, setNotice] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [sectionErrors, setSectionErrors] = useState<Record<string, Record<string, string>>>({});
+  const [draggedSectionId, setDraggedSectionId] = useState<string | null>(null);
+  const [dropIndicator, setDropIndicator] = useState<{
+    id: string;
+    position: "before" | "after";
+  } | null>(null);
 
   function setSingleFieldError(key: string, msg: string | null) {
     setFieldErrors((prev) => {
@@ -410,6 +416,25 @@ export const LandingPageBuilder = forwardRef<
     const next = [...config.sections];
     const [moved] = next.splice(index, 1);
     next.splice(target, 0, moved);
+    setConfig({ ...config, sections: next });
+  }
+
+  function reorderSections(fromIndex: number, targetIndex: number, position: "before" | "after") {
+    if (!config) return;
+    const rawTarget = position === "after" ? targetIndex + 1 : targetIndex;
+    const insertAt = fromIndex < rawTarget ? rawTarget - 1 : rawTarget;
+    if (
+      fromIndex < 0 ||
+      fromIndex >= config.sections.length ||
+      insertAt < 0 ||
+      insertAt >= config.sections.length ||
+      insertAt === fromIndex
+    ) {
+      return;
+    }
+    const next = [...config.sections];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(insertAt, 0, moved);
     setConfig({ ...config, sections: next });
   }
 
@@ -861,7 +886,8 @@ export const LandingPageBuilder = forwardRef<
             <CardHeader>
               <CardTitle className="text-base">Page Sections ({config.sections.length})</CardTitle>
               <CardDescription>
-                Add, remove, toggle visibility, and reorder sections with Up/Down buttons.
+                Drag sections by their handle (or use Up/Down arrows) to reorder, toggle visibility,
+                and customize content.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -891,6 +917,37 @@ export const LandingPageBuilder = forwardRef<
                     errors={sectionErrors[section.id] ?? {}}
                     index={idx}
                     total={config.sections.length}
+                    isDragging={draggedSectionId === section.id}
+                    dropPosition={
+                      dropIndicator?.id === section.id ? dropIndicator.position : null
+                    }
+                    onDragStart={() => setDraggedSectionId(section.id)}
+                    onDragOverSection={(position) => {
+                      if (!draggedSectionId || draggedSectionId === section.id) {
+                        setDropIndicator(null);
+                        return;
+                      }
+                      setDropIndicator((prev) =>
+                        prev?.id === section.id && prev.position === position
+                          ? prev
+                          : { id: section.id, position }
+                      );
+                    }}
+                    onDropOnSection={(position) => {
+                      if (!draggedSectionId || draggedSectionId === section.id) return;
+                      const fromIndex = config.sections.findIndex(
+                        (item) => item.id === draggedSectionId
+                      );
+                      if (fromIndex !== -1) {
+                        reorderSections(fromIndex, idx, position);
+                      }
+                      setDraggedSectionId(null);
+                      setDropIndicator(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedSectionId(null);
+                      setDropIndicator(null);
+                    }}
                     onMove={(dir) => moveSection(idx, dir)}
                     onRemove={() => removeSection(idx)}
                     onChange={(updated, changedKey) => {
@@ -1046,6 +1103,12 @@ function SectionEditorCard({
   errors,
   index,
   total,
+  isDragging,
+  dropPosition,
+  onDragStart,
+  onDragOverSection,
+  onDropOnSection,
+  onDragEnd,
   onMove,
   onRemove,
   onChange,
@@ -1056,17 +1119,109 @@ function SectionEditorCard({
   errors: Record<string, string>;
   index: number;
   total: number;
+  isDragging: boolean;
+  dropPosition: "before" | "after" | null;
+  onDragStart: () => void;
+  onDragOverSection: (position: "before" | "after") => void;
+  onDropOnSection: (position: "before" | "after") => void;
+  onDragEnd: () => void;
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
   onChange: (updated: LandingSection, changedKey?: string) => void;
   onBlurField: (fieldKey: string) => void;
   onUploadImage: (file: File, onDone: (url: string) => void) => Promise<void>;
 }) {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [dragHandleHovered, setDragHandleHovered] = useState(false);
+
+  function computeDropPosition(e: React.DragEvent<HTMLDivElement>): "before" | "after" {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const midpoint = rect.top + rect.height / 2;
+    return e.clientY <= midpoint ? "before" : "after";
+  }
+
   return (
-    <div className={`rounded-xl border p-4 ${section.enabled ? "bg-white" : "bg-slate-50 opacity-75"}`}>
+    <div
+      ref={cardRef}
+      draggable={dragHandleHovered}
+      onDragStart={(e) => {
+        if (!dragHandleHovered) {
+          e.preventDefault();
+          return;
+        }
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", section.id);
+        if (cardRef.current) {
+          e.dataTransfer.setDragImage(cardRef.current, 24, 24);
+        }
+        onDragStart();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        onDragOverSection(computeDropPosition(e));
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        onDropOnSection(computeDropPosition(e));
+      }}
+      onDragEnd={() => {
+        setDragHandleHovered(false);
+        onDragEnd();
+      }}
+      className={`relative rounded-xl border p-4 transition-all ${
+        isDragging
+          ? "border-dashed border-primary/60 bg-blue-50/40 opacity-50 shadow-none"
+          : section.enabled
+            ? "bg-white"
+            : "bg-slate-50 opacity-75"
+      } ${dropPosition ? "ring-2 ring-primary/30" : ""}`}
+    >
+      {dropPosition === "before" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-2.5 left-3 right-3 z-10 flex items-center"
+        >
+          <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+          <div className="h-0.5 flex-1 rounded-full bg-primary" />
+        </div>
+      )}
+      {dropPosition === "after" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-2.5 left-3 right-3 z-10 flex items-center"
+        >
+          <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+          <div className="h-0.5 flex-1 rounded-full bg-primary" />
+        </div>
+      )}
+
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="flex-1 space-y-1">
           <div className="flex items-center gap-2">
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label={`Drag or press Up/Down arrows to reorder ${section.title || section.type}`}
+              title="Drag to reorder section"
+              onPointerEnter={() => setDragHandleHovered(true)}
+              onMouseEnter={() => setDragHandleHovered(true)}
+              onMouseLeave={() => {
+                if (!isDragging) setDragHandleHovered(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  onMove(-1);
+                } else if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  onMove(1);
+                }
+              }}
+              className="inline-flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing"
+            >
+              <GripVertical className="h-4 w-4" />
+            </span>
             <Badge variant="outline" className="capitalize">
               {section.type}
             </Badge>
