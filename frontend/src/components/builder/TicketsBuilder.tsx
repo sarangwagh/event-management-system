@@ -36,6 +36,68 @@ export const TicketsBuilder = forwardRef<
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function setFieldError(key: string, msg: string | null) {
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (msg) next[key] = msg;
+      else delete next[key];
+      return next;
+    });
+  }
+
+  function validateCapacityValue(val: number): string | null {
+    if (!Number.isInteger(val) || val < 1 || val > 1000000) {
+      return "Max capacity must be a whole number between 1 and 1,000,000.";
+    }
+    const booked = config?.total_registrations ?? 0;
+    if (val < booked) {
+      return `Cannot be less than booked seats (${booked}).`;
+    }
+    return null;
+  }
+
+  function validateWindowDates(startVal: string, endVal: string): {
+    startErr: string | null;
+    endErr: string | null;
+  } {
+    const startErr = !startVal
+      ? "Registration start date is required."
+      : Number.isNaN(new Date(startVal).getTime())
+      ? "Enter a valid start date."
+      : null;
+    let endErr = !endVal
+      ? "Registration end date is required."
+      : Number.isNaN(new Date(endVal).getTime())
+      ? "Enter a valid end date."
+      : null;
+    if (!startErr && !endErr && new Date(endVal) <= new Date(startVal)) {
+      endErr = "Registration end date must be after the start date.";
+    }
+    return { startErr, endErr };
+  }
+
+  function validateTierName(name: string, idx: number, list: TicketCategory[]): string | null {
+    const trimmed = name.trim();
+    if (!trimmed) return "Category name is required.";
+    if (trimmed.length > 120) return "Name cannot exceed 120 characters.";
+    const dup = list.some(
+      (item, otherIdx) => otherIdx !== idx && item.name.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+    if (dup) return "Category names must be unique.";
+    return null;
+  }
+
+  function validateTierQty(qty: number, booked: number): string | null {
+    if (!Number.isInteger(qty) || qty < 1 || qty > 1000000) {
+      return "Quantity must be between 1 and 1,000,000.";
+    }
+    if (qty < booked) {
+      return `Cannot be below booked (${booked}).`;
+    }
+    return null;
+  }
 
   useEffect(() => {
     setLoading(true);
@@ -240,12 +302,24 @@ export const TicketsBuilder = forwardRef<
               type="number"
               min={Math.max(1, config?.total_registrations ?? 0)}
               value={maxCapacity}
-              onChange={(e) => setMaxCapacity(Number(e.target.value))}
+              aria-invalid={Boolean(fieldErrors.maxCapacity)}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                setMaxCapacity(val);
+                if (fieldErrors.maxCapacity) {
+                  setFieldError("maxCapacity", validateCapacityValue(val));
+                }
+              }}
+              onBlur={() => setFieldError("maxCapacity", validateCapacityValue(maxCapacity))}
             />
-            <p className="text-xs text-muted-foreground">
-              {config?.total_registrations ?? 0} already registered · Sum of tier seats:{" "}
-              {totalTierSeats}
-            </p>
+            {fieldErrors.maxCapacity ? (
+              <p className="text-xs text-destructive">{fieldErrors.maxCapacity}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {config?.total_registrations ?? 0} already registered · Sum of tier seats:{" "}
+                {totalTierSeats}
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="reg-start">Registration Opens *</Label>
@@ -253,8 +327,25 @@ export const TicketsBuilder = forwardRef<
               id="reg-start"
               type="datetime-local"
               value={regStartLocal}
-              onChange={(e) => setRegStartLocal(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.regStart)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setRegStartLocal(val);
+                if (fieldErrors.regStart || fieldErrors.regEnd) {
+                  const { startErr, endErr } = validateWindowDates(val, regEndLocal);
+                  setFieldError("regStart", startErr);
+                  setFieldError("regEnd", endErr);
+                }
+              }}
+              onBlur={() => {
+                const { startErr, endErr } = validateWindowDates(regStartLocal, regEndLocal);
+                setFieldError("regStart", startErr);
+                if (regEndLocal) setFieldError("regEnd", endErr);
+              }}
             />
+            {fieldErrors.regStart && (
+              <p className="text-xs text-destructive">{fieldErrors.regStart}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="reg-end">Registration Closes *</Label>
@@ -262,8 +353,23 @@ export const TicketsBuilder = forwardRef<
               id="reg-end"
               type="datetime-local"
               value={regEndLocal}
-              onChange={(e) => setRegEndLocal(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.regEnd)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setRegEndLocal(val);
+                if (fieldErrors.regEnd) {
+                  const { endErr } = validateWindowDates(regStartLocal, val);
+                  setFieldError("regEnd", endErr);
+                }
+              }}
+              onBlur={() => {
+                const { endErr } = validateWindowDates(regStartLocal, regEndLocal);
+                setFieldError("regEnd", endErr);
+              }}
             />
+            {fieldErrors.regEnd && (
+              <p className="text-xs text-destructive">{fieldErrors.regEnd}</p>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -333,24 +439,54 @@ export const TicketsBuilder = forwardRef<
                 <Input
                   value={cat.name}
                   placeholder="e.g. Student Pass"
+                  aria-invalid={Boolean(fieldErrors[`tier-name-${idx}`])}
                   onChange={(e) => {
                     const next = [...categories];
                     next[idx] = { ...cat, name: e.target.value };
                     setCategories(next);
+                    if (fieldErrors[`tier-name-${idx}`]) {
+                      setFieldError(`tier-name-${idx}`, validateTierName(e.target.value, idx, next));
+                    }
                   }}
+                  onBlur={() =>
+                    setFieldError(`tier-name-${idx}`, validateTierName(cat.name, idx, categories))
+                  }
                 />
+                {fieldErrors[`tier-name-${idx}`] && (
+                  <p className="text-xs text-destructive">{fieldErrors[`tier-name-${idx}`]}</p>
+                )}
               </div>
               <div className="space-y-1 sm:col-span-4">
                 <Label>Description (optional)</Label>
                 <Input
                   value={cat.description ?? ""}
                   placeholder="Who is this pass for?"
+                  aria-invalid={Boolean(fieldErrors[`tier-desc-${idx}`])}
                   onChange={(e) => {
                     const next = [...categories];
                     next[idx] = { ...cat, description: e.target.value };
                     setCategories(next);
+                    if (fieldErrors[`tier-desc-${idx}`]) {
+                      setFieldError(
+                        `tier-desc-${idx}`,
+                        e.target.value.trim().length > 300
+                          ? "Description cannot exceed 300 characters."
+                          : null
+                      );
+                    }
                   }}
+                  onBlur={() =>
+                    setFieldError(
+                      `tier-desc-${idx}`,
+                      (cat.description ?? "").trim().length > 300
+                        ? "Description cannot exceed 300 characters."
+                        : null
+                    )
+                  }
                 />
+                {fieldErrors[`tier-desc-${idx}`] && (
+                  <p className="text-xs text-destructive">{fieldErrors[`tier-desc-${idx}`]}</p>
+                )}
               </div>
               <div className="space-y-1 sm:col-span-2">
                 <Label>Quantity *</Label>
@@ -358,12 +494,26 @@ export const TicketsBuilder = forwardRef<
                   type="number"
                   min={Math.max(1, cat.registered_count)}
                   value={cat.quantity}
+                  aria-invalid={Boolean(fieldErrors[`tier-qty-${idx}`])}
                   onChange={(e) => {
+                    const qty = Number(e.target.value);
                     const next = [...categories];
-                    next[idx] = { ...cat, quantity: Number(e.target.value) };
+                    next[idx] = { ...cat, quantity: qty };
                     setCategories(next);
+                    if (fieldErrors[`tier-qty-${idx}`]) {
+                      setFieldError(`tier-qty-${idx}`, validateTierQty(qty, cat.registered_count));
+                    }
                   }}
+                  onBlur={() =>
+                    setFieldError(
+                      `tier-qty-${idx}`,
+                      validateTierQty(cat.quantity, cat.registered_count)
+                    )
+                  }
                 />
+                {fieldErrors[`tier-qty-${idx}`] && (
+                  <p className="text-xs text-destructive">{fieldErrors[`tier-qty-${idx}`]}</p>
+                )}
               </div>
               <div className="flex items-center justify-between gap-2 sm:col-span-2 sm:justify-end">
                 <Badge variant="outline" className="gap-1">

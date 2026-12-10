@@ -110,6 +110,30 @@ export const FormBuilder = forwardRef<
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function setItemError(key: string, msg: string | null) {
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (msg) next[key] = msg;
+      else delete next[key];
+      return next;
+    });
+  }
+
+  function validateLabel(val: string): string | null {
+    const trimmed = val.trim();
+    if (!trimmed) return "Field label is required.";
+    if (trimmed.length > 200) return "Field label cannot exceed 200 characters.";
+    return null;
+  }
+
+  function validateOptionsList(opts: string[]): string | null {
+    const cleaned = opts.map((o) => o.trim());
+    if (cleaned.some((o) => !o)) return "Options cannot be blank.";
+    if (new Set(cleaned).size !== cleaned.length) return "Options must be unique.";
+    return null;
+  }
 
   useEffect(() => {
     setLoading(true);
@@ -363,8 +387,23 @@ export const FormBuilder = forwardRef<
                         <Label>Field Label *</Label>
                         <Input
                           value={field.label}
-                          onChange={(e) => updateField(idx, { label: e.target.value })}
+                          aria-invalid={Boolean(fieldErrors[`label-${idx}`])}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateField(idx, { label: val });
+                            if (fieldErrors[`label-${idx}`]) {
+                              setItemError(`label-${idx}`, validateLabel(val));
+                            }
+                          }}
+                          onBlur={() =>
+                            setItemError(`label-${idx}`, validateLabel(field.label))
+                          }
                         />
+                        {fieldErrors[`label-${idx}`] && (
+                          <p className="text-xs text-destructive">
+                            {fieldErrors[`label-${idx}`]}
+                          </p>
+                        )}
                       </div>
 
                       <div className="space-y-1">
@@ -431,27 +470,44 @@ export const FormBuilder = forwardRef<
                             <div key={optIdx} className="flex items-center gap-2">
                               <Input
                                 value={opt}
+                                aria-invalid={Boolean(
+                                  fieldErrors[`opts-${idx}`] &&
+                                    (!opt.trim() ||
+                                      field.options.filter((o) => o.trim() === opt.trim()).length >
+                                        1)
+                                )}
                                 onChange={(e) => {
                                   const nextOpts = [...field.options];
                                   nextOpts[optIdx] = e.target.value;
                                   updateField(idx, { options: nextOpts });
+                                  if (fieldErrors[`opts-${idx}`]) {
+                                    setItemError(`opts-${idx}`, validateOptionsList(nextOpts));
+                                  }
                                 }}
+                                onBlur={() =>
+                                  setItemError(`opts-${idx}`, validateOptionsList(field.options))
+                                }
                               />
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="icon"
                                 disabled={field.options.length <= 1}
-                                onClick={() =>
-                                  updateField(idx, {
-                                    options: field.options.filter((_, i) => i !== optIdx),
-                                  })
-                                }
+                                onClick={() => {
+                                  const nextOpts = field.options.filter((_, i) => i !== optIdx);
+                                  updateField(idx, { options: nextOpts });
+                                  setItemError(`opts-${idx}`, validateOptionsList(nextOpts));
+                                }}
                               >
                                 <X className="h-4 w-4" />
                               </Button>
                             </div>
                           ))}
+                          {fieldErrors[`opts-${idx}`] && (
+                            <p className="text-xs text-destructive">
+                              {fieldErrors[`opts-${idx}`]}
+                            </p>
+                          )}
                         </div>
                       </div>
                     )}

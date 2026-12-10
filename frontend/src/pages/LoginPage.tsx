@@ -29,6 +29,8 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
+    mode: "onBlur",
+    reValidateMode: "onChange",
   });
 
   if (organization) {
@@ -73,6 +75,7 @@ export function LoginPage() {
                 type="email"
                 placeholder="events@acme.org"
                 autoComplete="email"
+                aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
               {errors.email && (
@@ -87,6 +90,7 @@ export function LoginPage() {
                 type="password"
                 placeholder="Enter your password"
                 autoComplete="current-password"
+                aria-invalid={Boolean(errors.password)}
                 {...register("password")}
               />
               {errors.password && (

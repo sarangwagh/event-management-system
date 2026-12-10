@@ -450,6 +450,7 @@ export function EventManagementPage() {
                     id="p-from"
                     type="date"
                     className="bg-white"
+                    aria-invalid={Boolean(dateFrom && dateTo && dateFrom > dateTo)}
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
                   />
@@ -464,6 +465,7 @@ export function EventManagementPage() {
                       id="p-to"
                       type="date"
                       className="bg-white"
+                      aria-invalid={Boolean(dateFrom && dateTo && dateFrom > dateTo)}
                       value={dateTo}
                       onChange={(e) => setDateTo(e.target.value)}
                     />
@@ -484,6 +486,11 @@ export function EventManagementPage() {
                       </Button>
                     )}
                   </div>
+                  {dateFrom && dateTo && dateFrom > dateTo && (
+                    <p className="text-xs text-destructive">
+                      To Date must be on or after From Date.
+                    </p>
+                  )}
                 </div>
               </div>
 

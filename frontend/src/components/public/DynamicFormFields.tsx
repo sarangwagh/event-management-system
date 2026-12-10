@@ -9,6 +9,7 @@ interface DynamicFormFieldsProps {
   values: FormValuesMap;
   errors?: Record<string, string>;
   onChange: (fieldKey: string, value: string | string[]) => void;
+  onBlur?: (fieldKey: string) => void;
   disabled?: boolean;
 }
 
@@ -17,6 +18,7 @@ export function DynamicFormFields({
   values,
   errors = {},
   onChange,
+  onBlur,
   disabled = false,
 }: DynamicFormFieldsProps) {
   return (
@@ -39,9 +41,11 @@ export function DynamicFormFields({
                 id={`field-${field.field_key}`}
                 type="text"
                 disabled={disabled}
+                aria-invalid={Boolean(errorMsg)}
                 placeholder={field.placeholder ?? ""}
                 value={stringVal}
                 onChange={(e) => onChange(field.field_key, e.target.value)}
+                onBlur={() => onBlur?.(field.field_key)}
               />
             )}
 
@@ -49,9 +53,11 @@ export function DynamicFormFields({
               <Textarea
                 id={`field-${field.field_key}`}
                 disabled={disabled}
+                aria-invalid={Boolean(errorMsg)}
                 placeholder={field.placeholder ?? ""}
                 value={stringVal}
                 onChange={(e) => onChange(field.field_key, e.target.value)}
+                onBlur={() => onBlur?.(field.field_key)}
               />
             )}
 
@@ -60,9 +66,11 @@ export function DynamicFormFields({
                 id={`field-${field.field_key}`}
                 type="email"
                 disabled={disabled}
+                aria-invalid={Boolean(errorMsg)}
                 placeholder={field.placeholder ?? "name@example.com"}
                 value={stringVal}
                 onChange={(e) => onChange(field.field_key, e.target.value)}
+                onBlur={() => onBlur?.(field.field_key)}
               />
             )}
 
@@ -71,9 +79,11 @@ export function DynamicFormFields({
                 id={`field-${field.field_key}`}
                 type="tel"
                 disabled={disabled}
+                aria-invalid={Boolean(errorMsg)}
                 placeholder={field.placeholder ?? "+91 98765 43210"}
                 value={stringVal}
                 onChange={(e) => onChange(field.field_key, e.target.value)}
+                onBlur={() => onBlur?.(field.field_key)}
               />
             )}
 
@@ -82,9 +92,11 @@ export function DynamicFormFields({
                 id={`field-${field.field_key}`}
                 type="number"
                 disabled={disabled}
+                aria-invalid={Boolean(errorMsg)}
                 placeholder={field.placeholder ?? ""}
                 value={stringVal}
                 onChange={(e) => onChange(field.field_key, e.target.value)}
+                onBlur={() => onBlur?.(field.field_key)}
               />
             )}
 
@@ -93,8 +105,10 @@ export function DynamicFormFields({
                 id={`field-${field.field_key}`}
                 type="date"
                 disabled={disabled}
+                aria-invalid={Boolean(errorMsg)}
                 value={stringVal}
                 onChange={(e) => onChange(field.field_key, e.target.value)}
+                onBlur={() => onBlur?.(field.field_key)}
               />
             )}
 
@@ -102,9 +116,15 @@ export function DynamicFormFields({
               <select
                 id={`field-${field.field_key}`}
                 disabled={disabled}
+                aria-invalid={Boolean(errorMsg)}
                 value={stringVal}
                 onChange={(e) => onChange(field.field_key, e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                onBlur={() => onBlur?.(field.field_key)}
+                className={`flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 ${
+                  errorMsg
+                    ? "border-destructive focus-visible:ring-destructive"
+                    : "border-input focus-visible:ring-ring"
+                }`}
               >
                 <option value="">Select an option...</option>
                 {field.options.map((opt) => (
@@ -116,7 +136,16 @@ export function DynamicFormFields({
             )}
 
             {field.field_type === "radio" && (
-              <div className="space-y-1.5 pt-1">
+              <div
+                className={`space-y-1.5 rounded-md pt-1 ${
+                  errorMsg ? "border border-destructive/70 p-2.5" : ""
+                }`}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) {
+                    onBlur?.(field.field_key);
+                  }
+                }}
+              >
                 {field.options.map((opt) => (
                   <label key={opt} className="flex cursor-pointer items-center gap-2 text-sm">
                     <input
@@ -134,7 +163,16 @@ export function DynamicFormFields({
             )}
 
             {field.field_type === "checkbox" && (
-              <div className="space-y-1.5 pt-1">
+              <div
+                className={`space-y-1.5 rounded-md pt-1 ${
+                  errorMsg ? "border border-destructive/70 p-2.5" : ""
+                }`}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) {
+                    onBlur?.(field.field_key);
+                  }
+                }}
+              >
                 {field.options.map((opt) => {
                   const checked = arrayVal.includes(opt);
                   return (

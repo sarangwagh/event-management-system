@@ -42,6 +42,7 @@ export function SignupPage() {
   const navigate = useNavigate();
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
@@ -50,6 +51,8 @@ export function SignupPage() {
     formState: { errors, isSubmitting },
   } = useForm<SignupFormValues>({
     resolver: zodResolver(signupSchema),
+    mode: "onBlur",
+    reValidateMode: "onChange",
   });
 
   if (organization) {
@@ -61,25 +64,26 @@ export function SignupPage() {
     if (file) {
       const allowed = ["image/jpeg", "image/png", "image/webp"];
       if (!allowed.includes(file.type)) {
-        setServerError("Logo must be a PNG, JPEG, or WebP image.");
+        setLogoError("Logo must be a PNG, JPEG, or WebP image.");
         e.target.value = "";
         setLogoFile(null);
         setLogoPreview(null);
         return;
       }
       if (file.size > 5 * 1024 * 1024) {
-        setServerError("Logo image cannot exceed 5 MB.");
+        setLogoError("Logo image cannot exceed 5 MB.");
         e.target.value = "";
         setLogoFile(null);
         setLogoPreview(null);
         return;
       }
-      setServerError(null);
+      setLogoError(null);
       setLogoFile(file);
       const reader = new FileReader();
       reader.onload = () => setLogoPreview(typeof reader.result === "string" ? reader.result : null);
       reader.readAsDataURL(file);
     } else {
+      setLogoError(null);
       setLogoFile(null);
       setLogoPreview(null);
     }
@@ -131,7 +135,12 @@ export function SignupPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="name">Organization Name *</Label>
-                <Input id="name" placeholder="TechClub University" {...register("name")} />
+                <Input
+                  id="name"
+                  placeholder="TechClub University"
+                  aria-invalid={Boolean(errors.name)}
+                  {...register("name")}
+                />
                 {errors.name && (
                   <p className="text-xs text-destructive">{errors.name.message}</p>
                 )}
@@ -143,6 +152,7 @@ export function SignupPage() {
                   id="email"
                   type="email"
                   placeholder="team@techclub.org"
+                  aria-invalid={Boolean(errors.email)}
                   {...register("email")}
                 />
                 {errors.email && (
@@ -152,7 +162,12 @@ export function SignupPage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="phone">Phone Number *</Label>
-                <Input id="phone" placeholder="+91 98765 43210" {...register("phone")} />
+                <Input
+                  id="phone"
+                  placeholder="+91 98765 43210"
+                  aria-invalid={Boolean(errors.phone)}
+                  {...register("phone")}
+                />
                 {errors.phone && (
                   <p className="text-xs text-destructive">{errors.phone.message}</p>
                 )}
@@ -165,6 +180,7 @@ export function SignupPage() {
                 id="password"
                 type="password"
                 placeholder="At least 8 characters"
+                aria-invalid={Boolean(errors.password)}
                 {...register("password")}
               />
               {errors.password && (
@@ -190,9 +206,11 @@ export function SignupPage() {
                   id="logo"
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
+                  aria-invalid={Boolean(logoError)}
                   onChange={handleLogoChange}
                 />
               </div>
+              {logoError && <p className="text-xs text-destructive">{logoError}</p>}
             </div>
 
             <div className="space-y-1.5">
@@ -200,6 +218,7 @@ export function SignupPage() {
               <Textarea
                 id="description"
                 placeholder="Tell attendees what your organization hosts..."
+                aria-invalid={Boolean(errors.description)}
                 {...register("description")}
               />
               {errors.description && (

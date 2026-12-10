@@ -144,6 +144,37 @@ export const LandingPageBuilder = forwardRef<
   const [newSectionType, setNewSectionType] = useState<LandingSectionType>("about");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function setSingleFieldError(key: string, msg: string | null) {
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (msg) next[key] = msg;
+      else delete next[key];
+      return next;
+    });
+  }
+
+  function validateHeadline(val: string): string | null {
+    const trimmed = val.trim();
+    if (trimmed.length < 2 || trimmed.length > 250) {
+      return "Page headline must be between 2 and 250 characters.";
+    }
+    return null;
+  }
+
+  function validateSubheadline(val: string | null): string | null {
+    if (val && val.trim().length > 500) {
+      return "Subheadline cannot exceed 500 characters.";
+    }
+    return null;
+  }
+
+  function validateHexColor(val: string): string | null {
+    return /^#[0-9a-fA-F]{6}$/.test(val)
+      ? null
+      : "Enter a valid 6-digit hex color (e.g. #2563eb).";
+  }
 
   useEffect(() => {
     setLoading(true);
@@ -355,16 +386,40 @@ export const LandingPageBuilder = forwardRef<
                 <Input
                   id="lp-headline"
                   value={config.headline}
-                  onChange={(e) => setConfig({ ...config, headline: e.target.value })}
+                  aria-invalid={Boolean(fieldErrors.headline)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setConfig({ ...config, headline: val });
+                    if (fieldErrors.headline) setSingleFieldError("headline", validateHeadline(val));
+                  }}
+                  onBlur={() =>
+                    setSingleFieldError("headline", validateHeadline(config.headline))
+                  }
                 />
+                {fieldErrors.headline && (
+                  <p className="text-xs text-destructive">{fieldErrors.headline}</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="lp-subheadline">Subheadline</Label>
                 <Textarea
                   id="lp-subheadline"
                   value={config.subheadline ?? ""}
-                  onChange={(e) => setConfig({ ...config, subheadline: e.target.value })}
+                  aria-invalid={Boolean(fieldErrors.subheadline)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setConfig({ ...config, subheadline: val });
+                    if (fieldErrors.subheadline) {
+                      setSingleFieldError("subheadline", validateSubheadline(val));
+                    }
+                  }}
+                  onBlur={() =>
+                    setSingleFieldError("subheadline", validateSubheadline(config.subheadline))
+                  }
                 />
+                {fieldErrors.subheadline && (
+                  <p className="text-xs text-destructive">{fieldErrors.subheadline}</p>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -471,25 +526,44 @@ export const LandingPageBuilder = forwardRef<
                   <input
                     id="primary-color"
                     type="color"
-                    value={config.theme_config.primary_color}
-                    onChange={(e) =>
+                    value={
+                      /^#[0-9a-fA-F]{6}$/.test(config.theme_config.primary_color)
+                        ? config.theme_config.primary_color
+                        : "#2563eb"
+                    }
+                    onChange={(e) => {
                       setConfig({
                         ...config,
                         theme_config: { ...config.theme_config, primary_color: e.target.value },
-                      })
-                    }
+                      });
+                      setSingleFieldError("primary_color", null);
+                    }}
                     className="h-10 w-12 cursor-pointer rounded border p-1"
                   />
                   <Input
                     value={config.theme_config.primary_color}
-                    onChange={(e) =>
+                    aria-invalid={Boolean(fieldErrors.primary_color)}
+                    onChange={(e) => {
+                      const val = e.target.value;
                       setConfig({
                         ...config,
-                        theme_config: { ...config.theme_config, primary_color: e.target.value },
-                      })
+                        theme_config: { ...config.theme_config, primary_color: val },
+                      });
+                      if (fieldErrors.primary_color) {
+                        setSingleFieldError("primary_color", validateHexColor(val));
+                      }
+                    }}
+                    onBlur={() =>
+                      setSingleFieldError(
+                        "primary_color",
+                        validateHexColor(config.theme_config.primary_color)
+                      )
                     }
                   />
                 </div>
+                {fieldErrors.primary_color && (
+                  <p className="text-xs text-destructive">{fieldErrors.primary_color}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -498,25 +572,44 @@ export const LandingPageBuilder = forwardRef<
                   <input
                     id="accent-color"
                     type="color"
-                    value={config.theme_config.accent_color}
-                    onChange={(e) =>
+                    value={
+                      /^#[0-9a-fA-F]{6}$/.test(config.theme_config.accent_color)
+                        ? config.theme_config.accent_color
+                        : "#0f172a"
+                    }
+                    onChange={(e) => {
                       setConfig({
                         ...config,
                         theme_config: { ...config.theme_config, accent_color: e.target.value },
-                      })
-                    }
+                      });
+                      setSingleFieldError("accent_color", null);
+                    }}
                     className="h-10 w-12 cursor-pointer rounded border p-1"
                   />
                   <Input
                     value={config.theme_config.accent_color}
-                    onChange={(e) =>
+                    aria-invalid={Boolean(fieldErrors.accent_color)}
+                    onChange={(e) => {
+                      const val = e.target.value;
                       setConfig({
                         ...config,
-                        theme_config: { ...config.theme_config, accent_color: e.target.value },
-                      })
+                        theme_config: { ...config.theme_config, accent_color: val },
+                      });
+                      if (fieldErrors.accent_color) {
+                        setSingleFieldError("accent_color", validateHexColor(val));
+                      }
+                    }}
+                    onBlur={() =>
+                      setSingleFieldError(
+                        "accent_color",
+                        validateHexColor(config.theme_config.accent_color)
+                      )
                     }
                   />
                 </div>
+                {fieldErrors.accent_color && (
+                  <p className="text-xs text-destructive">{fieldErrors.accent_color}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -800,18 +893,36 @@ function SectionEditorCard({
   onChange: (updated: LandingSection) => void;
   onUploadImage: (file: File, onDone: (url: string) => void) => Promise<void>;
 }) {
+  const [titleError, setTitleError] = useState<string | null>(null);
+
+  function validateTitle(val: string): string | null {
+    const trimmed = val.trim();
+    if (!trimmed) return "Section title is required.";
+    if (trimmed.length > 120) return "Section title cannot exceed 120 characters.";
+    return null;
+  }
+
   return (
     <div className={`rounded-xl border p-4 ${section.enabled ? "bg-white" : "bg-slate-50 opacity-75"}`}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-1 items-center gap-2">
-          <Badge variant="outline" className="capitalize">
-            {section.type}
-          </Badge>
-          <Input
-            value={section.title}
-            onChange={(e) => onChange({ ...section, title: e.target.value })}
-            className="h-8 max-w-xs font-medium"
-          />
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div className="flex-1 space-y-1">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="capitalize">
+              {section.type}
+            </Badge>
+            <Input
+              value={section.title}
+              aria-invalid={Boolean(titleError)}
+              onChange={(e) => {
+                const val = e.target.value;
+                onChange({ ...section, title: val });
+                if (titleError) setTitleError(validateTitle(val));
+              }}
+              onBlur={() => setTitleError(validateTitle(section.title))}
+              className="h-8 max-w-xs font-medium"
+            />
+          </div>
+          {titleError && <p className="text-xs text-destructive">{titleError}</p>}
         </div>
         <div className="flex items-center gap-1">
           <Button

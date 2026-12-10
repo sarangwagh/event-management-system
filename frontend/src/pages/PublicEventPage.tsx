@@ -7,7 +7,11 @@ import { DynamicFormFields } from "@/components/public/DynamicFormFields";
 import { LandingPageRenderer } from "@/components/public/LandingPageRenderer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { validateDynamicForm, type FormValuesMap } from "@/lib/formValidation";
+import {
+  validateDynamicForm,
+  validateSingleField,
+  type FormValuesMap,
+} from "@/lib/formValidation";
 import type { PublicEventDetail } from "@/types/public";
 
 export function PublicEventPage() {
@@ -212,14 +216,29 @@ export function PublicEventPage() {
             values={responses}
             errors={fieldErrors}
             onChange={(key, val) => {
-              setResponses((prev) => ({ ...prev, [key]: val }));
+              const nextValues = { ...responses, [key]: val };
+              setResponses(nextValues);
               if (fieldErrors[key]) {
+                const field = data.form_fields.find((f) => f.field_key === key);
+                const msg = field ? validateSingleField(field, val) : null;
                 setFieldErrors((prev) => {
                   const next = { ...prev };
-                  delete next[key];
+                  if (msg) next[key] = msg;
+                  else delete next[key];
                   return next;
                 });
               }
+            }}
+            onBlur={(key) => {
+              const field = data.form_fields.find((f) => f.field_key === key);
+              if (!field) return;
+              const msg = validateSingleField(field, responses[key]);
+              setFieldErrors((prev) => {
+                const next = { ...prev };
+                if (msg) next[key] = msg;
+                else delete next[key];
+                return next;
+              });
             }}
           />
 

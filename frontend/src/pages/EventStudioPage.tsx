@@ -114,6 +114,8 @@ export function EventStudioPage() {
   const [loading, setLoading] = useState<boolean>(isEditing);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [bannerError, setBannerError] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [uploadingField, setUploadingField] = useState<"banner" | "logo" | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
@@ -126,10 +128,13 @@ export function EventStudioPage() {
     handleSubmit,
     reset,
     setError,
+    trigger,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<EventFormValues>({
     resolver: zodResolver(buildEventSchema(!isEditing, eventData?.event_date)),
+    mode: "onBlur",
+    reValidateMode: "onChange",
     defaultValues: {
       mode: "offline",
       start_time: "10:00",
@@ -181,12 +186,14 @@ export function EventStudioPage() {
   ) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const setFieldErr = field === "banner" ? setBannerError : setLogoError;
     const validationErr = validateImageFile(file);
     if (validationErr) {
-      setServerError(validationErr);
+      setFieldErr(validationErr);
       e.target.value = "";
       return;
     }
+    setFieldErr(null);
     setServerError(null);
     setUploadingField(field);
     try {
@@ -194,7 +201,7 @@ export function EventStudioPage() {
       if (field === "banner") setBannerUrl(res.url);
       else setLogoUrl(res.url);
     } catch (err) {
-      setServerError(err instanceof Error ? err.message : "Image upload failed");
+      setFieldErr(err instanceof Error ? err.message : "Image upload failed");
     } finally {
       setUploadingField(null);
     }
@@ -440,7 +447,12 @@ export function EventStudioPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="name">Event Name *</Label>
-                  <Input id="name" placeholder="TechFest 2027" {...register("name")} />
+                  <Input
+                    id="name"
+                    placeholder="TechFest 2027"
+                    aria-invalid={Boolean(errors.name)}
+                    {...register("name")}
+                  />
                   {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
                 </div>
 
@@ -449,6 +461,7 @@ export function EventStudioPage() {
                   <Input
                     id="category"
                     placeholder="Technology, Workshop, Hackathon..."
+                    aria-invalid={Boolean(errors.category)}
                     {...register("category")}
                   />
                   {errors.category && (
@@ -462,6 +475,7 @@ export function EventStudioPage() {
                 <Textarea
                   id="description"
                   placeholder="Describe what attendees will learn, build, or experience..."
+                  aria-invalid={Boolean(errors.description)}
                   {...register("description")}
                 />
                 {errors.description && (
@@ -477,6 +491,7 @@ export function EventStudioPage() {
                     type="date"
                     min={!isEditing ? getTodayIsoLocal() : undefined}
                     max="2100-12-31"
+                    aria-invalid={Boolean(errors.event_date)}
                     {...register("event_date")}
                   />
                   {errors.event_date && (
@@ -486,7 +501,16 @@ export function EventStudioPage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="start_time">Start Time *</Label>
-                  <Input id="start_time" type="time" {...register("start_time")} />
+                  <Input
+                    id="start_time"
+                    type="time"
+                    aria-invalid={Boolean(errors.start_time)}
+                    {...register("start_time", {
+                      onBlur: () => {
+                        void trigger("end_time");
+                      },
+                    })}
+                  />
                   {errors.start_time && (
                     <p className="text-xs text-destructive">{errors.start_time.message}</p>
                   )}
@@ -494,7 +518,12 @@ export function EventStudioPage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="end_time">End Time *</Label>
-                  <Input id="end_time" type="time" {...register("end_time")} />
+                  <Input
+                    id="end_time"
+                    type="time"
+                    aria-invalid={Boolean(errors.end_time)}
+                    {...register("end_time")}
+                  />
                   {errors.end_time && (
                     <p className="text-xs text-destructive">{errors.end_time.message}</p>
                   )}
@@ -520,6 +549,7 @@ export function EventStudioPage() {
                   </Label>
                   <Input
                     id="venue"
+                    aria-invalid={Boolean(errors.venue)}
                     placeholder={
                       selectedMode === "online"
                         ? "Zoom / Google Meet (link shared after registration)"
@@ -536,6 +566,7 @@ export function EventStudioPage() {
                   <Label htmlFor="organizer_details">Organizer Details *</Label>
                   <Input
                     id="organizer_details"
+                    aria-invalid={Boolean(errors.organizer_details)}
                     placeholder="Hosted by TechClub Innovation Team"
                     {...register("organizer_details")}
                   />
@@ -548,6 +579,7 @@ export function EventStudioPage() {
                   <Label htmlFor="contact_info">Contact Information *</Label>
                   <Input
                     id="contact_info"
+                    aria-invalid={Boolean(errors.contact_info)}
                     placeholder="events@techclub.org | +91 98765 43210"
                     {...register("contact_info")}
                   />
@@ -576,6 +608,7 @@ export function EventStudioPage() {
                       id="banner_upload"
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
+                      aria-invalid={Boolean(bannerError)}
                       disabled={uploadingField === "banner"}
                       onChange={(e) => handleImageUpload(e, "banner")}
                     />
@@ -585,12 +618,16 @@ export function EventStudioPage() {
                         variant="ghost"
                         size="icon"
                         title="Remove banner"
-                        onClick={() => setBannerUrl(null)}
+                        onClick={() => {
+                          setBannerUrl(null);
+                          setBannerError(null);
+                        }}
                       >
                         <X className="h-4 w-4" />
                       </Button>
                     )}
                   </div>
+                  {bannerError && <p className="text-xs text-destructive">{bannerError}</p>}
                 </div>
 
                 <div className="space-y-2">
@@ -611,6 +648,7 @@ export function EventStudioPage() {
                       id="logo_upload"
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
+                      aria-invalid={Boolean(logoError)}
                       disabled={uploadingField === "logo"}
                       onChange={(e) => handleImageUpload(e, "logo")}
                     />
@@ -620,12 +658,16 @@ export function EventStudioPage() {
                         variant="ghost"
                         size="icon"
                         title="Remove logo"
-                        onClick={() => setLogoUrl(null)}
+                        onClick={() => {
+                          setLogoUrl(null);
+                          setLogoError(null);
+                        }}
                       >
                         <X className="h-4 w-4" />
                       </Button>
                     )}
                   </div>
+                  {logoError && <p className="text-xs text-destructive">{logoError}</p>}
                 </div>
               </div>
 
