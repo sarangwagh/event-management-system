@@ -87,11 +87,6 @@ function buildEventSchema(requireFutureOrTodayDate: boolean, originalDate?: stri
         .trim()
         .min(5, "Contact information must be at least 5 characters")
         .max(300, "Contact info cannot exceed 300 characters"),
-      max_capacity: z.coerce
-        .number()
-        .int("Capacity must be a whole number")
-        .min(1, "Capacity must be at least 1")
-        .max(1000000, "Capacity cannot exceed 1,000,000"),
     })
     .refine((data) => data.end_time > data.start_time, {
       message: "End time must be after start time",
@@ -137,7 +132,6 @@ export function EventStudioPage() {
     resolver: zodResolver(buildEventSchema(!isEditing, eventData?.event_date)),
     defaultValues: {
       mode: "offline",
-      max_capacity: 100,
       start_time: "10:00",
       end_time: "17:00",
     },
@@ -167,7 +161,6 @@ export function EventStudioPage() {
       venue: ev.venue,
       organizer_details: ev.organizer_details,
       contact_info: ev.contact_info,
-      max_capacity: ev.max_capacity,
     });
   }
 
@@ -476,7 +469,7 @@ export function EventStudioPage() {
                 )}
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="event_date">Event Date *</Label>
                   <Input
@@ -504,14 +497,6 @@ export function EventStudioPage() {
                   <Input id="end_time" type="time" {...register("end_time")} />
                   {errors.end_time && (
                     <p className="text-xs text-destructive">{errors.end_time.message}</p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="max_capacity">Max Capacity *</Label>
-                  <Input id="max_capacity" type="number" min={1} {...register("max_capacity")} />
-                  {errors.max_capacity && (
-                    <p className="text-xs text-destructive">{errors.max_capacity.message}</p>
                   )}
                 </div>
               </div>

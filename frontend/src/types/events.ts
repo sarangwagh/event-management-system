@@ -40,7 +40,7 @@ export interface EventPayload {
   contact_info: string;
   banner_url: string | null;
   logo_url: string | null;
-  max_capacity: number;
+  max_capacity?: number;
   reg_start_at?: string;
   reg_end_at?: string;
 }
