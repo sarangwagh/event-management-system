@@ -206,7 +206,7 @@ def test_login_logout_revocation_and_full_tenant_isolation() -> None:
             json={"status": "published", "registrations_open": True},
             headers={"Authorization": f"Bearer {tok_a}"},
         )
-        client.post(
+        reg_res = client.post(
             f"/api/public/events/{slug}/register",
             json={
                 "ticket_category_id": tk["categories"][0]["id"],
@@ -217,12 +217,37 @@ def test_login_logout_revocation_and_full_tenant_isolation() -> None:
                 },
             },
         )
+        assert reg_res.status_code == 201
+        reg_code = reg_res.json()["registration_code"]
+
+        # Unauthenticated & invalid-token callers cannot view any registered user data or event controls
+        for bad_headers in ({}, {"Authorization": "Bearer not.a.real.jwt"}):
+            assert client.get("/api/dashboard", headers=bad_headers).status_code == 401
+            assert client.get("/api/events", headers=bad_headers).status_code == 401
+            assert client.get(f"/api/events/{ev_id}", headers=bad_headers).status_code == 401
+            assert client.get(f"/api/events/{ev_id}/manage", headers=bad_headers).status_code == 401
+            assert (
+                client.get(
+                    f"/api/events/{ev_id}/participants/export", headers=bad_headers
+                ).status_code
+                == 401
+            )
+
+        # Public endpoints must never leak participant PII (names, emails, phones, codes)
+        pub_detail_text = client.get(f"/api/public/events/{slug}").text
+        assert "Visitor One" not in pub_detail_text
+        assert "visitor@example.com" not in pub_detail_text
+        assert "9000011111" not in pub_detail_text
+        assert reg_code not in pub_detail_text
+        assert client.get(f"/api/public/events/{slug}/registrations/{reg_code}").status_code == 404
 
         # Org B has its own empty dashboard and zero visibility into Org A's events/registrations
-        dash_b = client.get("/api/dashboard", headers={"Authorization": f"Bearer {tok_b}"}).json()
+        dash_b_res = client.get("/api/dashboard", headers={"Authorization": f"Bearer {tok_b}"})
+        dash_b = dash_b_res.json()
         assert dash_b["total_events"] == 0
         assert dash_b["total_registrations"] == 0
         assert dash_b["recent_registrations"] == []
+        assert "visitor@example.com" not in dash_b_res.text
         assert client.get("/api/events", headers={"Authorization": f"Bearer {tok_b}"}).json() == []
 
         # Server blocks Org B from every Org A resource (403 Forbidden)
