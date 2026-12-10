@@ -26,13 +26,23 @@ def compute_availability(
     now: datetime | None = None,
 ) -> tuple[bool, str, str]:
     """Determine live registration availability and user-facing reason."""
-    now_utc = now or datetime.now(UTC)
+    now_utc = (now.replace(tzinfo=UTC) if now.tzinfo is None else now) if now else datetime.now(UTC)
+    local_tz = datetime.now().astimezone().tzinfo
+    now_local = now_utc.astimezone(local_tz)
+    event_start_local = datetime.combine(event.event_date, event.start_time, tzinfo=local_tz)
+
     if event.status == "cancelled":
         return False, "cancelled", "This event has been cancelled."
     if event.status != "published":
         return False, "unpublished", "This event is not published."
     if not event.registrations_open:
         return False, "closed", "Registrations have been closed by the organizer."
+    if now_local >= event_start_local:
+        return (
+            False,
+            "event_started",
+            "Registrations are closed because the event start time has passed.",
+        )
     if now_utc < event.reg_start_at:
         return False, "not_started", "Registrations have not opened yet."
     if now_utc > event.reg_end_at:

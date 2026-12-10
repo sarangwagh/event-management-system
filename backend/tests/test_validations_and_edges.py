@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 import uuid
 
 from fastapi.testclient import TestClient
@@ -359,6 +359,204 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
             ).status_code
             == 409
         )
+    finally:
+        with SessionLocal() as db:
+            db.execute(delete(Organization).where(Organization.email == email))
+            db.commit()
+
+
+def test_registration_closes_on_all_lifecycle_and_capacity_triggers() -> None:
+    suffix = uuid.uuid4().hex[:6]
+    email = f"close-{suffix}@example.com"
+    now_utc = datetime.now(UTC)
+
+    try:
+        tok = client.post(
+            "/api/auth/signup",
+            data={
+                "name": "Closure Test Org",
+                "email": email,
+                "phone": "+91 9876543210",
+                "password": "Password123!",
+            },
+        ).json()["access_token"]
+        headers = {"Authorization": f"Bearer {tok}"}
+
+        ev = client.post(
+            "/api/events",
+            json={
+                "name": f"Closure Event {suffix}",
+                "description": "Verifying all registration closing conditions.",
+                "category": "Tech",
+                "event_date": (date.today() + timedelta(days=5)).isoformat(),
+                "start_time": "10:00:00",
+                "end_time": "17:00:00",
+                "venue": "Main Hall",
+                "mode": "offline",
+                "organizer_details": "Closure Org",
+                "contact_info": "closure@example.com",
+            },
+            headers=headers,
+        ).json()
+        ev_id = ev["id"]
+        slug = ev["slug"]
+
+        tkt = client.put(
+            f"/api/events/{ev_id}/tickets",
+            json={
+                "max_capacity": 1,
+                "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                "reg_end_at": (now_utc + timedelta(days=10)).isoformat(),
+                "categories": [{"name": "Standard", "quantity": 5}],
+            },
+            headers=headers,
+        ).json()
+        tier_id = tkt["categories"][0]["id"]
+
+        client.patch(
+            f"/api/events/{ev_id}/status",
+            json={"status": "published", "registrations_open": True},
+            headers=headers,
+        )
+
+        reg_payload = {
+            "ticket_category_id": tier_id,
+            "responses": {
+                "full_name": "First Attendee",
+                "email": "first@example.com",
+                "phone": "+91 9876543210",
+            },
+        }
+
+        # 1. Host manually closes registration -> blocked
+        client.patch(
+            f"/api/events/{ev_id}/status",
+            json={"registrations_open": False},
+            headers=headers,
+        )
+        assert client.get(f"/api/public/events/{slug}").json()["availability"]["status_code"] == "closed"
+        assert client.post(f"/api/public/events/{slug}/register", json=reg_payload).status_code == 409
+
+        # Reopen for remaining checks
+        client.patch(
+            f"/api/events/{ev_id}/status",
+            json={"registrations_open": True},
+            headers=headers,
+        )
+
+        # 2. Event start time has passed -> closed even if reg_end_at is still in the future
+        past_local = datetime.now() - timedelta(minutes=15)
+        if past_local.date() == date.today():
+            past_date_str = past_local.date().isoformat()
+            past_start_str = past_local.strftime("%H:%M:%S")
+        else:
+            # Handle the edge case of running within the first 15 minutes after midnight.
+            past_date_str = date.today().isoformat()
+            past_start_str = "00:00:00"
+
+        update_res = client.put(
+            f"/api/events/{ev_id}",
+            json={
+                "name": ev["name"],
+                "description": ev["description"],
+                "category": ev["category"],
+                "event_date": past_date_str,
+                "start_time": past_start_str,
+                "end_time": "23:59:00",
+                "venue": ev["venue"],
+                "mode": ev["mode"],
+                "organizer_details": ev["organizer_details"],
+                "contact_info": ev["contact_info"],
+            },
+            headers=headers,
+        )
+        assert update_res.status_code == 200
+        pub_started = client.get(f"/api/public/events/{slug}").json()
+        assert pub_started["availability"]["is_open"] is False
+        assert pub_started["availability"]["status_code"] == "event_started"
+        assert client.post(f"/api/public/events/{slug}/register", json=reg_payload).status_code == 409
+
+        # Move event back to the future -> registration opens again
+        client.put(
+            f"/api/events/{ev_id}",
+            json={
+                "name": ev["name"],
+                "description": ev["description"],
+                "category": ev["category"],
+                "event_date": (date.today() + timedelta(days=5)).isoformat(),
+                "start_time": "10:00:00",
+                "end_time": "17:00:00",
+                "venue": ev["venue"],
+                "mode": ev["mode"],
+                "organizer_details": ev["organizer_details"],
+                "contact_info": ev["contact_info"],
+            },
+            headers=headers,
+        )
+
+        # 3. Event max capacity reached -> 1st succeeds, 2nd blocked with 409
+        assert client.post(f"/api/public/events/{slug}/register", json=reg_payload).status_code == 201
+        pub_full = client.get(f"/api/public/events/{slug}").json()
+        assert pub_full["availability"]["is_open"] is False
+        assert pub_full["availability"]["status_code"] == "sold_out"
+        assert (
+            client.post(
+                f"/api/public/events/{slug}/register",
+                json={
+                    "ticket_category_id": tier_id,
+                    "responses": {
+                        "full_name": "Second Attendee",
+                        "email": "second@example.com",
+                        "phone": "+91 9876543211",
+                    },
+                },
+            ).status_code
+            == 409
+        )
+
+        # Increase capacity for status closure checks
+        client.put(
+            f"/api/events/{ev_id}/tickets",
+            json={
+                "max_capacity": 5,
+                "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                "reg_end_at": (now_utc + timedelta(days=10)).isoformat(),
+                "categories": [{"id": tier_id, "name": "Standard", "quantity": 5}],
+            },
+            headers=headers,
+        )
+
+        # 4. Event unpublished (draft) -> 404 on public view & registration
+        client.patch(
+            f"/api/events/{ev_id}/status",
+            json={"status": "draft"},
+            headers=headers,
+        )
+        assert client.get(f"/api/public/events/{slug}").status_code == 404
+        assert client.post(f"/api/public/events/{slug}/register", json=reg_payload).status_code == 404
+
+        # Republish before testing cancel & delete
+        client.patch(
+            f"/api/events/{ev_id}/status",
+            json={"status": "published", "registrations_open": True},
+            headers=headers,
+        )
+
+        # 5. Event cancelled -> closed & blocked
+        client.patch(
+            f"/api/events/{ev_id}/status",
+            json={"status": "cancelled"},
+            headers=headers,
+        )
+        pub_cancelled = client.get(f"/api/public/events/{slug}").json()
+        assert pub_cancelled["availability"]["is_open"] is False
+        assert pub_cancelled["availability"]["status_code"] == "cancelled"
+        assert client.post(f"/api/public/events/{slug}/register", json=reg_payload).status_code == 409
+
+        # 6. Event deleted -> 404 on public view & registration
+        assert client.delete(f"/api/events/{ev_id}", headers=headers).status_code == 204
+        assert client.get(f"/api/public/events/{slug}").status_code == 404
+        assert client.post(f"/api/public/events/{slug}/register", json=reg_payload).status_code == 404
     finally:
         with SessionLocal() as db:
             db.execute(delete(Organization).where(Organization.email == email))

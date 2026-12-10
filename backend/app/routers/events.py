@@ -405,14 +405,14 @@ def update_event_status(
                     detail="Add at least one ticket category before publishing this event.",
                 )
         event.status = payload.status
-        if payload.status == "cancelled":
+        if payload.status in ("cancelled", "draft"):
             event.registrations_open = False
 
     if payload.registrations_open is not None:
-        if event.status == "cancelled" and payload.registrations_open:
+        if event.status in ("cancelled", "draft") and payload.registrations_open:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Cannot open registrations for a cancelled event.",
+                detail=f"Cannot open registrations for a {event.status} event.",
             )
         event.registrations_open = payload.registrations_open
 

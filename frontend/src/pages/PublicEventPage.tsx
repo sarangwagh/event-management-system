@@ -113,8 +113,8 @@ export function PublicEventPage() {
         } else {
           setSubmitError(err.message);
         }
-        // Refresh seat counts if sold out or closed concurrently.
-        if (err.status === 409) {
+        // Refresh seat counts/availability if sold out, closed, unpublished, or deleted concurrently.
+        if (err.status === 409 || err.status === 404) {
           void loadEvent();
         }
       } else {
@@ -325,7 +325,10 @@ export function PublicEventPage() {
         event={data.event}
         config={data.landing_page}
         organizationName={data.organization_name}
-        onRegisterClick={() => setRegisterModalOpen(true)}
+        onRegisterClick={() => {
+          setSubmitError(null);
+          setRegisterModalOpen(true);
+        }}
         registerLabel={isOpen ? "Register Free" : "Registration Closed"}
         registerStatusText={
           isOpen ? `${data.event_remaining_seats} seats left` : data.availability.message
