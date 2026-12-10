@@ -110,8 +110,8 @@ export function PublicEventPage() {
         } else {
           setSubmitError(err.message);
         }
-        // Refresh seat counts/availability if sold out, closed, unpublished, or deleted concurrently.
-        if (err.status === 409 || err.status === 404) {
+        // Refresh availability if sold out, closed, unpublished, or deleted (keep open for field errors).
+        if (err.status === 404 || (err.status === 409 && !(detailObj && detailObj.fields))) {
           void loadEvent();
         }
       } else {

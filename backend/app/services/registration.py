@@ -158,11 +158,13 @@ def validate_dynamic_responses(
 def _extract_participant_identity(
     form_fields: list[FormField],
     structured_responses: dict[str, Any],
-) -> tuple[str, str, str | None]:
-    """Derive searchable participant name, email, and phone from dynamic form responses."""
+) -> tuple[str, str, str | None, str | None, str | None]:
+    """Derive participant identity values and source field keys from dynamic form responses."""
     name_val: str | None = None
     email_val: str | None = None
     phone_val: str | None = None
+    email_key: str | None = None
+    phone_key: str | None = None
 
     for field in form_fields:
         val = structured_responses.get(field.field_key, {}).get("value")
@@ -179,10 +181,12 @@ def _extract_participant_identity(
             name_val = str_val
         if email_val is None and (field.field_type == "email" or "email" in key_lower):
             email_val = str_val.lower()
+            email_key = field.field_key
         if phone_val is None and (field.field_type == "phone" or "phone" in key_lower):
             phone_val = str_val
+            phone_key = field.field_key
 
-    return name_val or "Participant", email_val or "", phone_val
+    return name_val or "Participant", email_val or "", phone_val, email_key, phone_key
 
 
 def _generate_registration_code(db: Session) -> str:
@@ -251,9 +255,51 @@ def register_participant_atomic(
             detail={"message": "Please correct the highlighted form fields.", "fields": field_errors},
         )
 
-    participant_name, participant_email, participant_phone = _extract_participant_identity(
-        form_fields, structured
-    )
+    (
+        participant_name,
+        participant_email,
+        participant_phone,
+        email_field_key,
+        phone_field_key,
+    ) = _extract_participant_identity(form_fields, structured)
+
+    duplicate_fields: dict[str, str] = {}
+    if participant_email:
+        dup_email_id = db.scalar(
+            select(Registration.id).where(
+                Registration.event_id == event.id,
+                func.lower(Registration.participant_email) == participant_email,
+            )
+        )
+        if dup_email_id is not None and email_field_key:
+            duplicate_fields[email_field_key] = "This email is already registered for this event."
+
+    phone_digits = re.sub(r"\D", "", participant_phone or "")
+    if phone_digits:
+        dup_phone_id = db.scalar(
+            select(Registration.id).where(
+                Registration.event_id == event.id,
+                Registration.participant_phone.is_not(None),
+                func.regexp_replace(Registration.participant_phone, r"[^0-9]", "", "g")
+                == phone_digits,
+            )
+        )
+        if dup_phone_id is not None and phone_field_key:
+            duplicate_fields[phone_field_key] = (
+                "This phone number is already registered for this event."
+            )
+
+    if duplicate_fields:
+        dup_msg = (
+            "A registration with this email and phone number already exists for this event."
+            if len(duplicate_fields) > 1
+            else next(iter(duplicate_fields.values()))
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"message": dup_msg, "fields": duplicate_fields},
+        )
+
     reg_code = _generate_registration_code(db)
 
     registration = Registration(

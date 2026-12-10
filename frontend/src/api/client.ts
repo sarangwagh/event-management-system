@@ -67,6 +67,13 @@ export async function apiRequest<T>(
       detail = errorData.detail;
       if (typeof errorData.detail === "string") {
         message = errorData.detail;
+      } else if (
+        errorData.detail &&
+        typeof errorData.detail === "object" &&
+        "message" in errorData.detail &&
+        typeof (errorData.detail as { message?: unknown }).message === "string"
+      ) {
+        message = (errorData.detail as { message: string }).message;
       } else if (Array.isArray(errorData.detail) && errorData.detail.length > 0) {
         const first = errorData.detail[0] as { msg?: string };
         if (first?.msg) {

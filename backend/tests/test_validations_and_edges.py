@@ -669,7 +669,7 @@ def test_registration_closes_on_all_lifecycle_and_capacity_triggers() -> None:
             == 409
         )
 
-        # Increase capacity for status closure checks
+        # Increase capacity for status closure & duplicate identity checks
         client.put(
             f"/api/events/{ev_id}/tickets",
             json={
@@ -679,6 +679,83 @@ def test_registration_closes_on_all_lifecycle_and_capacity_triggers() -> None:
                 "categories": [{"id": tier_id, "name": "Standard", "quantity": 5}],
             },
             headers=headers,
+        )
+
+        # Duplicate email (case-insensitive) on same event -> 409
+        dup_email_res = client.post(
+            f"/api/public/events/{slug}/register",
+            json={
+                "ticket_category_id": tier_id,
+                "responses": {
+                    "full_name": "Duplicate Email",
+                    "email": "FIRST@example.com",
+                    "phone": "+91 9999900001",
+                },
+            },
+        )
+        assert dup_email_res.status_code == 409
+        assert "email" in dup_email_res.json()["detail"]["fields"]
+
+        # Duplicate phone (normalized digits across formatting) on same event -> 409
+        dup_phone_res = client.post(
+            f"/api/public/events/{slug}/register",
+            json={
+                "ticket_category_id": tier_id,
+                "responses": {
+                    "full_name": "Duplicate Phone",
+                    "email": "unique-email@example.com",
+                    "phone": "+919876543210",
+                },
+            },
+        )
+        assert dup_phone_res.status_code == 409
+        assert "phone" in dup_phone_res.json()["detail"]["fields"]
+
+        # Same email & phone on a DIFFERENT event is still allowed
+        ev2 = client.post(
+            "/api/events",
+            json={
+                "name": f"Second Event {suffix}",
+                "description": "Verifying duplicate checks stay scoped to a single event.",
+                "category": "Tech",
+                "event_date": (date.today() + timedelta(days=6)).isoformat(),
+                "start_time": "11:00:00",
+                "end_time": "16:00:00",
+                "venue": "Hall B",
+                "mode": "offline",
+                "organizer_details": "Closure Org",
+                "contact_info": "closure@example.com",
+            },
+            headers=headers,
+        ).json()
+        tkt2 = client.put(
+            f"/api/events/{ev2['id']}/tickets",
+            json={
+                "max_capacity": 5,
+                "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                "reg_end_at": (now_utc + timedelta(days=2)).isoformat(),
+                "categories": [{"name": "Standard", "quantity": 5}],
+            },
+            headers=headers,
+        ).json()
+        client.patch(
+            f"/api/events/{ev2['id']}/status",
+            json={"status": "published", "registrations_open": True},
+            headers=headers,
+        )
+        assert (
+            client.post(
+                f"/api/public/events/{ev2['slug']}/register",
+                json={
+                    "ticket_category_id": tkt2["categories"][0]["id"],
+                    "responses": {
+                        "full_name": "First Attendee",
+                        "email": "first@example.com",
+                        "phone": "+91 9876543210",
+                    },
+                },
+            ).status_code
+            == 201
         )
 
         # 4. Event unpublished (draft) -> 404 on public view & registration
