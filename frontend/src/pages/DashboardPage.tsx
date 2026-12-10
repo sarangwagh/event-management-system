@@ -11,6 +11,7 @@ import {
   Pencil,
   RefreshCw,
   Search,
+  Sparkles,
   Ticket,
   Users,
 } from "lucide-react";
@@ -75,86 +76,99 @@ function EventCard({ event }: { event: EventSummary }) {
       : 0;
 
   return (
-    <div className="group flex flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs transition-all hover:border-slate-300 hover:shadow-md sm:flex-row sm:items-center">
-      <div className="flex min-w-0 flex-1 items-start gap-4">
+    <div className="group overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-all hover:border-slate-300 hover:shadow-md">
+      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start">
         {banner ? (
           <img
             src={banner}
             alt={event.name}
-            className="hidden h-20 w-28 shrink-0 rounded-lg border object-cover sm:block"
+            className="h-36 w-full shrink-0 rounded-xl border object-cover sm:h-24 sm:w-32"
           />
         ) : (
-          <div className="hidden h-20 w-28 shrink-0 items-center justify-center rounded-lg border bg-gradient-to-br from-slate-100 to-slate-200/70 text-slate-500 sm:flex">
+          <div className="flex h-24 w-full shrink-0 items-center justify-center rounded-xl border bg-gradient-to-br from-slate-100 via-slate-50 to-indigo-50 text-slate-400 sm:w-32">
             <Calendar className="h-6 w-6" />
           </div>
         )}
 
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="line-clamp-2 text-base font-semibold text-slate-900 sm:truncate">
-              {event.name}
-            </h3>
-            {statusBadge(event)}
-            <Badge variant="outline" className="text-[11px] font-normal text-slate-600">
-              {event.category}
-            </Badge>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5 text-slate-400" />
-              {formatEventDate(event.event_date)}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5 text-slate-400" />
-              {event.start_time.slice(0, 5)} – {event.end_time.slice(0, 5)}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5 text-slate-400" />
-              {event.mode === "online" ? "Online" : event.venue}
-            </span>
-          </div>
-
-          {/* Seat Utilization Bar */}
-          <div className="flex items-center gap-3 pt-0.5">
-            <div className="h-1.5 w-full max-w-[200px] overflow-hidden rounded-full bg-slate-100">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  fillPct >= 90
-                    ? "bg-amber-500"
-                    : fillPct > 0
-                      ? "bg-primary"
-                      : "bg-slate-300"
-                }`}
-                style={{ width: `${fillPct}%` }}
-              />
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-bold text-slate-900 sm:truncate">{event.name}</h3>
+                {statusBadge(event)}
+                <Badge variant="outline" className="text-[11px] font-normal text-slate-600">
+                  {event.category}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                  {formatEventDate(event.event_date)}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5 text-slate-400" />
+                  {event.start_time.slice(0, 5)} – {event.end_time.slice(0, 5)}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                  <span className="truncate max-w-[200px]">
+                    {event.mode === "online" ? "Online" : event.venue}
+                  </span>
+                </span>
+              </div>
             </div>
-            <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-slate-600">
-              <Ticket className="h-3.5 w-3.5 text-slate-400" />
-              {event.total_registrations} / {event.max_capacity} ({fillPct}%)
-            </span>
+          </div>
+
+          <div className="flex flex-col gap-3 border-t border-slate-100 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
+            {/* Seat Fill Bar */}
+            <div className="flex items-center gap-3">
+              <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-100 sm:w-36">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    fillPct >= 90
+                      ? "bg-amber-500"
+                      : fillPct > 0
+                        ? "bg-primary"
+                        : "bg-slate-300"
+                  }`}
+                  style={{ width: `${fillPct}%` }}
+                />
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-slate-600">
+                <Ticket className="h-3.5 w-3.5 text-slate-400" />
+                {event.total_registrations} / {event.max_capacity} ({fillPct}%)
+              </span>
+            </div>
+
+            {/* Responsive Actions */}
+            <div className="flex flex-wrap items-center gap-2">
+              {event.status === "published" && (
+                <Link
+                  to={`/event/${event.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-1 sm:flex-initial"
+                >
+                  <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Public Page
+                  </Button>
+                </Link>
+              )}
+              <Link to={`/events/${event.id}/edit`} className="flex-1 sm:flex-initial">
+                <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                  <Pencil className="h-3.5 w-3.5" />
+                  Builder
+                </Button>
+              </Link>
+              <Link to={`/events/${event.id}/manage`} className="flex-1 sm:flex-initial">
+                <Button size="sm" className="w-full sm:w-auto">
+                  Manage
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
-
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 sm:border-t-0 sm:pt-0">
-        {event.status === "published" && (
-          <Link to={`/event/${event.slug}`} target="_blank" rel="noreferrer">
-            <Button variant="outline" size="sm">
-              <ExternalLink className="h-3.5 w-3.5" />
-              Public Page
-            </Button>
-          </Link>
-        )}
-        <Link to={`/events/${event.id}/edit`}>
-          <Button variant="outline" size="sm">
-            <Pencil className="h-3.5 w-3.5" />
-            Builder
-          </Button>
-        </Link>
-        <Link to={`/events/${event.id}/manage`}>
-          <Button size="sm">Manage</Button>
-        </Link>
       </div>
     </div>
   );
@@ -230,52 +244,63 @@ export function DashboardPage() {
 
   return (
     <AppShell>
-      {/* Hero Organization Header */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      {/* Gradient Organization Hero Banner */}
+      <div className="relative overflow-hidden rounded-2xl border border-slate-800/20 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5 text-white shadow-lg sm:p-7">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-16 h-52 w-52 rounded-full bg-blue-500/20 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 left-1/3 h-44 w-44 rounded-full bg-emerald-400/10 blur-3xl"
+        />
+
+        <div className="relative flex flex-col justify-between gap-5 md:flex-row md:items-center">
           <div className="flex items-start gap-4">
             {orgLogo ? (
               <img
                 src={orgLogo}
                 alt={organization?.name ?? "Organization"}
-                className="h-12 w-12 shrink-0 rounded-xl border object-cover shadow-xs sm:h-14 sm:w-14"
+                className="h-14 w-14 shrink-0 rounded-2xl border border-white/20 bg-white object-cover shadow-md sm:h-16 sm:w-16"
               />
             ) : (
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-lg font-bold text-primary sm:h-14 sm:w-14">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-xl font-bold text-white backdrop-blur-sm sm:h-16 sm:w-16">
                 {getInitials(organization?.name || "EC")}
               </div>
             )}
+
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-                  {organization?.name} Dashboard
-                </h1>
-                <Badge variant="outline" className="bg-slate-50 text-xs font-medium text-slate-600">
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-blue-100">
+                  <Sparkles className="h-3 w-3 text-amber-300" />
                   Organizer Workspace
-                </Badge>
+                </span>
               </div>
-              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              <h1 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                {organization?.name} Dashboard
+              </h1>
+              <p className="mt-1 max-w-2xl text-sm text-slate-300">
                 {organization?.description ||
-                  "Track registrations over time, publish event landing pages, and manage participants."}
+                  "Monitor registration trends, customize landing pages, and manage attendees."}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center md:shrink-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => void loadDashboard(true)}
               disabled={loading || refreshing}
-              title="Refresh metrics"
+              className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
             >
               <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Refresh</span>
+              Refresh
             </Button>
-            <Link to="/events/new" className="flex-1 sm:flex-initial">
-              <Button className="w-full sm:w-auto">
-                <CalendarPlus className="h-4 w-4" />
+            <Link to="/events/new" className="w-full sm:w-auto">
+              <Button className="w-full bg-white text-slate-900 shadow-md hover:bg-slate-100 sm:w-auto">
+                <CalendarPlus className="h-4 w-4 text-primary" />
                 Create New Event
               </Button>
             </Link>
@@ -300,19 +325,20 @@ export function DashboardPage() {
         </Card>
       ) : (
         <div className="mt-6 space-y-6">
-          {/* 4 KPI Summary Cards */}
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Card className="border-slate-200/90 shadow-xs">
+          {/* 4 Responsive KPI Cards */}
+          <div className="grid grid-cols-1 gap-4 min-[460px]:grid-cols-2 lg:grid-cols-4">
+            <Card className="relative overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-xs transition-shadow hover:shadow-sm">
+              <div className="h-1 w-full bg-gradient-to-r from-blue-500 to-sky-400" />
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider">
+                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Total Events
                 </CardDescription>
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
                   <Calendar className="h-4 w-4" />
                 </span>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold tabular-nums text-slate-900 sm:text-3xl">
+                <div className="text-3xl font-extrabold tabular-nums text-slate-900">
                   {stats?.total_events ?? 0}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -321,64 +347,71 @@ export function DashboardPage() {
               </CardContent>
             </Card>
 
-            <Card className="border-slate-200/90 shadow-xs">
+            <Card className="relative overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-xs transition-shadow hover:shadow-sm">
+              <div className="h-1 w-full bg-gradient-to-r from-emerald-500 to-teal-400" />
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider">
+                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Active Published
                 </CardDescription>
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                   <Activity className="h-4 w-4" />
                 </span>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold tabular-nums text-slate-900 sm:text-3xl">
+                <div className="text-3xl font-extrabold tabular-nums text-slate-900">
                   {stats?.active_events ?? 0}
                 </div>
-                <p className="mt-1 text-xs text-emerald-700">Live &amp; visible to attendees</p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200/90 shadow-xs">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider">
-                  Registrations
-                </CardDescription>
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Users className="h-4 w-4" />
-                </span>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold tabular-nums text-slate-900 sm:text-3xl">
-                  {stats?.total_registrations ?? 0}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  +{computedStats.last7DaysRegs} in the last 7 days
+                <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  Live for public sign-ups
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="border-slate-200/90 shadow-xs">
+            <Card className="relative overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-xs transition-shadow hover:shadow-sm">
+              <div className="h-1 w-full bg-gradient-to-r from-violet-500 to-indigo-500" />
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardDescription className="text-xs font-medium uppercase tracking-wider">
+                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Registrations
+                </CardDescription>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                  <Users className="h-4 w-4" />
+                </span>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-extrabold tabular-nums text-slate-900">
+                  {stats?.total_registrations ?? 0}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  <span className="font-semibold text-violet-700">+{computedStats.last7DaysRegs}</span>{" "}
+                  in the last 7 days
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="relative overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-xs transition-shadow hover:shadow-sm">
+              <div className="h-1 w-full bg-gradient-to-r from-amber-500 to-orange-400" />
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Seat Fill Rate
                 </CardDescription>
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
                   <BarChart3 className="h-4 w-4" />
                 </span>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold tabular-nums text-slate-900 sm:text-3xl">
+                <div className="text-3xl font-extrabold tabular-nums text-slate-900">
                   {computedStats.capacityFillPct}%
                 </div>
                 <div className="mt-2 flex items-center gap-2">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="h-full rounded-full bg-indigo-600 transition-all"
+                      className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all"
                       style={{ width: `${computedStats.capacityFillPct}%` }}
                     />
                   </div>
-                  <span className="text-[11px] tabular-nums text-muted-foreground">
-                    {computedStats.totalCapacity} cap
+                  <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+                    {computedStats.totalCapacity} seats
                   </span>
                 </div>
               </CardContent>
@@ -388,15 +421,15 @@ export function DashboardPage() {
           {/* Registrations Over Time Chart */}
           <RegistrationsChart data={stats?.registration_trend ?? []} />
 
-          {/* Events List + Recent Registrations Feed */}
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="space-y-4 lg:col-span-2">
-              <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex w-full rounded-lg border bg-slate-50 p-0.5 sm:inline-flex sm:w-auto">
+          {/* Events + Recent Registrations Grid */}
+          <div className="grid gap-6 xl:grid-cols-3">
+            <div className="space-y-4 xl:col-span-2">
+              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs md:flex-row md:items-center md:justify-between">
+                <div className="flex w-full rounded-xl border bg-slate-50 p-1 md:inline-flex md:w-auto">
                   <button
                     type="button"
                     onClick={() => setActiveTab("upcoming")}
-                    className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial sm:text-sm ${
+                    className={`flex-1 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all md:flex-initial md:text-sm ${
                       activeTab === "upcoming"
                         ? "bg-white text-slate-900 shadow-xs"
                         : "text-muted-foreground hover:text-foreground"
@@ -407,7 +440,7 @@ export function DashboardPage() {
                   <button
                     type="button"
                     onClick={() => setActiveTab("past")}
-                    className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial sm:text-sm ${
+                    className={`flex-1 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all md:flex-initial md:text-sm ${
                       activeTab === "past"
                         ? "bg-white text-slate-900 shadow-xs"
                         : "text-muted-foreground hover:text-foreground"
@@ -417,21 +450,21 @@ export function DashboardPage() {
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative flex-1 sm:w-48 sm:flex-initial">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="relative flex-1 sm:w-52 sm:flex-initial">
                     <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
                       value={eventSearch}
                       onChange={(e) => setEventSearch(e.target.value)}
-                      placeholder="Filter events..."
-                      className="h-8 pl-8 text-xs"
+                      placeholder="Filter by title, venue..."
+                      className="h-9 pl-8 text-xs"
                     />
                   </div>
                   <select
                     aria-label="Filter by event status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value as "all" | EventStatus)}
-                    className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="h-9 rounded-md border border-input bg-background px-3 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-ring"
                   >
                     <option value="all">All statuses</option>
                     <option value="published">Published</option>
@@ -442,11 +475,13 @@ export function DashboardPage() {
               </div>
 
               {visibleEvents.length === 0 ? (
-                <Card className="border-slate-200/90 shadow-xs">
-                  <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-                    <Calendar className="h-9 w-9 text-muted-foreground/60" />
+                <Card className="rounded-2xl border-slate-200/90 shadow-xs">
+                  <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                      <Calendar className="h-6 w-6" />
+                    </div>
                     <div>
-                      <p className="font-medium text-slate-900">
+                      <p className="font-semibold text-slate-900">
                         {eventSearch || statusFilter !== "all"
                           ? "No matching events"
                           : activeTab === "upcoming"
@@ -469,7 +504,7 @@ export function DashboardPage() {
                   </CardContent>
                 </Card>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   {visibleEvents.map((ev) => (
                     <EventCard key={ev.id} event={ev} />
                   ))}
@@ -478,66 +513,67 @@ export function DashboardPage() {
             </div>
 
             <div>
-              <Card className="border-slate-200/90 shadow-xs">
-                <CardHeader className="border-b border-slate-100 pb-4">
-                  <CardTitle className="text-base font-semibold text-slate-900 sm:text-lg">
+              <Card className="overflow-hidden rounded-2xl border-slate-200/90 shadow-xs">
+                <CardHeader className="border-b border-slate-100 bg-slate-50/70 pb-4">
+                  <CardTitle className="text-base font-bold text-slate-900 sm:text-lg">
                     Recent Registrations
                   </CardTitle>
                   <CardDescription className="text-xs">
                     Latest sign-ups across your events
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="pt-4">
+                <CardContent className="p-4">
                   {!stats?.recent_registrations.length ? (
-                    <div className="flex flex-col items-center gap-2 py-8 text-center">
+                    <div className="flex flex-col items-center gap-2 py-10 text-center">
                       <Users className="h-8 w-8 text-muted-foreground/50" />
                       <p className="text-sm text-muted-foreground">
                         No participant registrations yet.
                       </p>
                     </div>
                   ) : (
-                    <div className="space-y-3.5">
+                    <div className="space-y-3">
                       {stats.recent_registrations.map((reg) => (
                         <div
                           key={reg.id}
-                          className="flex items-start justify-between gap-2.5 border-b border-slate-100 pb-3.5 last:border-b-0 last:pb-0"
+                          className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3 transition-colors hover:bg-slate-50"
                         >
                           <div className="flex min-w-0 items-start gap-2.5">
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-bold text-white shadow-2xs">
                               {getInitials(reg.participant_name)}
                             </div>
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-slate-900">
+                              <p className="truncate text-sm font-semibold text-slate-900">
                                 {reg.participant_name}
                               </p>
                               <p className="truncate text-xs text-muted-foreground">
                                 {reg.participant_email}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
-                                <span className="truncate font-medium">{reg.event_name}</span>
+                                <span className="truncate max-w-[140px] font-medium text-slate-700">
+                                  {reg.event_name}
+                                </span>
                                 <span>·</span>
-                                <span>{reg.ticket_category_name}</span>
+                                <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 shadow-2xs">
+                                  {reg.ticket_category_name}
+                                </span>
                                 {reg.created_at && (
-                                  <>
-                                    <span>·</span>
-                                    <span className="text-muted-foreground">
-                                      {formatTimestamp(reg.created_at)}
-                                    </span>
-                                  </>
+                                  <span className="text-muted-foreground">
+                                    · {formatTimestamp(reg.created_at)}
+                                  </span>
                                 )}
                               </div>
                             </div>
                           </div>
 
                           <div className="flex shrink-0 flex-col items-end gap-1.5">
-                            <Badge variant="outline" className="font-mono text-[10px]">
+                            <Badge variant="outline" className="bg-white font-mono text-[10px]">
                               {reg.registration_code}
                             </Badge>
                             <Link
                               to={`/events/${reg.event_id}/manage`}
-                              className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary hover:underline"
+                              className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
                             >
-                              View
+                              Manage
                               <ArrowUpRight className="h-3 w-3" />
                             </Link>
                           </div>
