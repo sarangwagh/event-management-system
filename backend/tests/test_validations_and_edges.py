@@ -300,7 +300,7 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
             == 200
         )
 
-        # 4. Ticket validations: duplicate category names & window bounds
+        # 4. Ticket validations: duplicate category names, capacity >= sum of tiers, & window bounds
         now_utc = datetime.now(UTC)
         assert (
             client.put(
@@ -312,6 +312,57 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
                     "categories": [
                         {"name": "General", "quantity": 5},
                         {"name": "general", "quantity": 5},
+                    ],
+                },
+                headers=headers,
+            ).status_code
+            == 422
+        )
+        # Max event capacity cannot be < sum of tier seats (5 + 6 = 11 > 10)
+        assert (
+            client.put(
+                f"/api/events/{ev_id}/tickets",
+                json={
+                    "max_capacity": 10,
+                    "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                    "reg_end_at": (now_utc + timedelta(days=10)).isoformat(),
+                    "categories": [
+                        {"name": "General", "quantity": 5},
+                        {"name": "VIP", "quantity": 6},
+                    ],
+                },
+                headers=headers,
+            ).status_code
+            == 422
+        )
+        # Registration closes cannot be after event start date & time (2027-09-01 10:00)
+        assert (
+            client.put(
+                f"/api/events/{ev_id}/tickets",
+                json={
+                    "max_capacity": 10,
+                    "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                    "reg_end_at": "2027-09-02T12:00:00Z",
+                    "categories": [
+                        {"name": "General", "quantity": 5},
+                        {"name": "VIP", "quantity": 5},
+                    ],
+                },
+                headers=headers,
+            ).status_code
+            == 422
+        )
+        # Registration opens must be before event start date & time
+        assert (
+            client.put(
+                f"/api/events/{ev_id}/tickets",
+                json={
+                    "max_capacity": 10,
+                    "reg_start_at": "2027-09-01T15:00:00Z",
+                    "reg_end_at": "2027-09-01T16:00:00Z",
+                    "categories": [
+                        {"name": "General", "quantity": 5},
+                        {"name": "VIP", "quantity": 5},
                     ],
                 },
                 headers=headers,
@@ -488,8 +539,8 @@ def test_registration_closes_on_all_lifecycle_and_capacity_triggers() -> None:
             json={
                 "max_capacity": 1,
                 "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
-                "reg_end_at": (now_utc + timedelta(days=10)).isoformat(),
-                "categories": [{"name": "Standard", "quantity": 5}],
+                "reg_end_at": (now_utc + timedelta(days=2)).isoformat(),
+                "categories": [{"name": "Standard", "quantity": 1}],
             },
             headers=headers,
         ).json()
@@ -602,7 +653,7 @@ def test_registration_closes_on_all_lifecycle_and_capacity_triggers() -> None:
             json={
                 "max_capacity": 5,
                 "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
-                "reg_end_at": (now_utc + timedelta(days=10)).isoformat(),
+                "reg_end_at": (now_utc + timedelta(days=2)).isoformat(),
                 "categories": [{"id": tier_id, "name": "Standard", "quantity": 5}],
             },
             headers=headers,

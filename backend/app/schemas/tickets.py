@@ -33,10 +33,15 @@ class TicketsConfigUpdate(BaseModel):
     @model_validator(mode="after")
     def validate_window(self) -> "TicketsConfigUpdate":
         if self.reg_end_at <= self.reg_start_at:
-            raise ValueError("Registration end date must be after registration start date.")
+            raise ValueError("Registration close date must be after registration open date.")
         names = [c.name.lower() for c in self.categories]
         if len(names) != len(set(names)):
             raise ValueError("Ticket category names must be unique per event.")
+        total_tier_seats = sum(c.quantity for c in self.categories)
+        if self.max_capacity < total_tier_seats:
+            raise ValueError(
+                f"Max event capacity ({self.max_capacity}) cannot be less than the sum of tier seats ({total_tier_seats})."
+            )
         return self
 
 

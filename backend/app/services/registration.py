@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 import math
 import re
 import secrets
@@ -19,6 +19,12 @@ _email_adapter = TypeAdapter(EmailStr)
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
+def get_event_start_local(event_date: date, start_time: time) -> datetime:
+    """Combine event_date and start_time in the server's local timezone."""
+    local_tz = datetime.now().astimezone().tzinfo
+    return datetime.combine(event_date, start_time, tzinfo=local_tz)
+
+
 def compute_availability(
     event: Event,
     total_registrations: int,
@@ -27,9 +33,8 @@ def compute_availability(
 ) -> tuple[bool, str, str]:
     """Determine live registration availability and user-facing reason."""
     now_utc = (now.replace(tzinfo=UTC) if now.tzinfo is None else now) if now else datetime.now(UTC)
-    local_tz = datetime.now().astimezone().tzinfo
-    now_local = now_utc.astimezone(local_tz)
-    event_start_local = datetime.combine(event.event_date, event.start_time, tzinfo=local_tz)
+    event_start_local = get_event_start_local(event.event_date, event.start_time)
+    now_local = now_utc.astimezone(event_start_local.tzinfo)
 
     if event.status == "cancelled":
         return False, "cancelled", "This event has been cancelled."

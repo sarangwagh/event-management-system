@@ -338,17 +338,22 @@ export const LandingPageBuilder = forwardRef<
     setError(null);
     setNotice(null);
 
-    if (config.headline.trim().length < 2 || config.headline.trim().length > 250) {
-      setError("Page headline must be between 2 and 250 characters.");
+    const headlineErr = validateHeadline(config.headline);
+    const subErr = validateSubheadline(config.subheadline);
+    const primaryErr = validateHexColor(config.theme_config.primary_color);
+    const accentErr = validateHexColor(config.theme_config.accent_color);
+    const nextFieldErrs: Record<string, string> = {};
+    if (headlineErr) nextFieldErrs.headline = headlineErr;
+    if (subErr) nextFieldErrs.subheadline = subErr;
+    if (primaryErr) nextFieldErrs.primary_color = primaryErr;
+    if (accentErr) nextFieldErrs.accent_color = accentErr;
+    setFieldErrors(nextFieldErrs);
+
+    if (headlineErr || subErr) {
+      setError(headlineErr || subErr);
       return false;
     }
-
-    const hexRe = /^#[0-9a-fA-F]{6}$/;
-    if (
-      !hexRe.test(config.theme_config.primary_color) ||
-      !hexRe.test(config.theme_config.accent_color) ||
-      !hexRe.test(config.theme_config.background_color)
-    ) {
+    if (primaryErr || accentErr || !/^#[0-9a-fA-F]{6}$/.test(config.theme_config.background_color)) {
       setError("Theme colors must be valid 6-digit hex codes (e.g. #2563eb).");
       return false;
     }
@@ -608,18 +613,45 @@ export const LandingPageBuilder = forwardRef<
                 <div className="flex gap-2">
                   <Input
                     maxLength={120}
+                    aria-invalid={Boolean(fieldErrors.newHighlight)}
                     placeholder="e.g. Free certificate of participation"
                     value={newHighlight}
-                    onChange={(e) => setNewHighlight(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewHighlight(val);
+                      if (fieldErrors.newHighlight) {
+                        setSingleFieldError(
+                          "newHighlight",
+                          val.length > 0 && !val.trim()
+                            ? "Highlight cannot be blank spaces."
+                            : null
+                        );
+                      }
+                    }}
+                    onBlur={() => {
+                      if (newHighlight.length > 0 && !newHighlight.trim()) {
+                        setSingleFieldError("newHighlight", "Highlight cannot be blank spaces.");
+                      } else if (newHighlight.trim().length > 120) {
+                        setSingleFieldError("newHighlight", "Highlight cannot exceed 120 characters.");
+                      } else {
+                        setSingleFieldError("newHighlight", null);
+                      }
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
-                        if (newHighlight.trim() && config.highlights.length < 20) {
+                        const trimmed = newHighlight.trim();
+                        if (!trimmed) {
+                          setSingleFieldError("newHighlight", "Enter highlight text before adding.");
+                          return;
+                        }
+                        if (config.highlights.length < 20) {
                           setConfig({
                             ...config,
-                            highlights: [...config.highlights, newHighlight.trim()],
+                            highlights: [...config.highlights, trimmed],
                           });
                           setNewHighlight("");
+                          setSingleFieldError("newHighlight", null);
                         }
                       }
                     }}
@@ -629,17 +661,26 @@ export const LandingPageBuilder = forwardRef<
                     variant="outline"
                     disabled={config.highlights.length >= 20}
                     onClick={() => {
-                      if (!newHighlight.trim() || config.highlights.length >= 20) return;
+                      const trimmed = newHighlight.trim();
+                      if (!trimmed) {
+                        setSingleFieldError("newHighlight", "Enter highlight text before adding.");
+                        return;
+                      }
+                      if (config.highlights.length >= 20) return;
                       setConfig({
                         ...config,
-                        highlights: [...config.highlights, newHighlight.trim()],
+                        highlights: [...config.highlights, trimmed],
                       });
                       setNewHighlight("");
+                      setSingleFieldError("newHighlight", null);
                     }}
                   >
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
+                {fieldErrors.newHighlight && (
+                  <p className="text-xs text-destructive">{fieldErrors.newHighlight}</p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {config.highlights.map((item, idx) => (
                     <Badge key={idx} variant="secondary" className="gap-1.5 py-1">

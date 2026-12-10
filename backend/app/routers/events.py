@@ -20,6 +20,7 @@ from app.schemas.events import (
     EventUpdate,
     RecentRegistrationOut,
 )
+from app.services.registration import get_event_start_local
 from app.services.slug import generate_unique_slug
 
 router = APIRouter(prefix="/api", tags=["events"])
@@ -253,15 +254,28 @@ def create_event(
     """Create a new event along with starter landing page configuration."""
     now_utc = datetime.now(UTC)
     reg_start = payload.reg_start_at or now_utc
-    default_reg_end = datetime.combine(payload.event_date, time(23, 59), tzinfo=UTC)
-    reg_end = payload.reg_end_at or (
-        default_reg_end if default_reg_end > reg_start else now_utc + timedelta(days=365)
+    event_start_local = get_event_start_local(payload.event_date, payload.start_time)
+    event_start_utc = event_start_local.astimezone(UTC)
+    default_reg_end = (
+        event_start_utc if event_start_utc > reg_start else now_utc + timedelta(days=365)
     )
+    reg_end = payload.reg_end_at or default_reg_end
     if reg_end <= reg_start:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Registration end date must be after registration start date.",
+            detail="Registration close date must be after registration open date.",
         )
+    if payload.reg_end_at is not None:
+        reg_end_local = (
+            reg_end.replace(tzinfo=event_start_local.tzinfo)
+            if reg_end.tzinfo is None
+            else reg_end.astimezone(event_start_local.tzinfo)
+        )
+        if reg_end_local > event_start_local:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Registration close date & time cannot be after the event start date & time.",
+            )
 
     event = Event(
         organization_id=current_org.id,
@@ -350,6 +364,20 @@ def update_event(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Max capacity cannot be less than existing registrations ({current_registrations}).",
         )
+    if payload.max_capacity is not None:
+        total_tier_seats = (
+            db.scalar(
+                select(func.coalesce(func.sum(TicketCategory.quantity), 0)).where(
+                    TicketCategory.event_id == event.id
+                )
+            )
+            or 0
+        )
+        if payload.max_capacity < total_tier_seats:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Max capacity cannot be less than the sum of tier seats ({total_tier_seats}).",
+            )
     if payload.event_date < date.today() and payload.event_date != event.event_date:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -379,8 +407,20 @@ def update_event(
     if event.reg_end_at <= event.reg_start_at:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Registration end date must be after registration start date.",
+            detail="Registration close date must be after registration open date.",
         )
+    if payload.reg_end_at is not None:
+        event_start_local = get_event_start_local(event.event_date, event.start_time)
+        reg_end_local = (
+            event.reg_end_at.replace(tzinfo=event_start_local.tzinfo)
+            if event.reg_end_at.tzinfo is None
+            else event.reg_end_at.astimezone(event_start_local.tzinfo)
+        )
+        if reg_end_local > event_start_local:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Registration close date & time cannot be after the event start date & time.",
+            )
 
     db.commit()
     db.refresh(event)

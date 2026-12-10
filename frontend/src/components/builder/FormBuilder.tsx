@@ -151,6 +151,11 @@ export const FormBuilder = forwardRef<
     return null;
   }
 
+  function validatePlaceholder(val: string | null | undefined): string | null {
+    if ((val ?? "").trim().length > 250) return "Placeholder cannot exceed 250 characters.";
+    return null;
+  }
+
   useEffect(() => {
     setLoading(true);
     fetchFormFields(event.id)
@@ -261,28 +266,43 @@ export const FormBuilder = forwardRef<
       return false;
     }
 
+    const nextErrors: Record<string, string> = {};
     const cleanedFields: FormFieldConfig[] = [];
-    for (const f of fields) {
+    let firstError: string | null = null;
+
+    fields.forEach((f, idx) => {
       const trimmedLabel = f.label.trim();
-      if (!trimmedLabel || trimmedLabel.length > 200) {
-        setError("Every form field must have a label (1 to 200 characters).");
-        return false;
+      const labelErr = validateLabel(f.label);
+      if (labelErr) {
+        nextErrors[`label-${idx}`] = labelErr;
+        if (!firstError) firstError = labelErr;
       }
+
+      const phErr = validatePlaceholder(f.placeholder);
+      if (phErr) {
+        nextErrors[`placeholder-${idx}`] = phErr;
+        if (!firstError) firstError = phErr;
+      }
+
       if (["dropdown", "radio", "checkbox"].includes(f.field_type)) {
-        const validOpts = f.options.map((o) => o.trim()).filter(Boolean);
-        if (validOpts.length === 0) {
-          setError(`Field "${trimmedLabel}" requires at least one non-empty option.`);
-          return false;
+        const optsErr = validateOptionsList(f.options);
+        if (optsErr) {
+          nextErrors[`opts-${idx}`] = optsErr;
+          if (!firstError) {
+            firstError = `Field "${trimmedLabel || `#${idx + 1}`}": ${optsErr}`;
+          }
         }
-        const uniqueOpts = Array.from(new Set(validOpts));
-        if (uniqueOpts.length !== validOpts.length) {
-          setError(`Field "${trimmedLabel}" contains duplicate options.`);
-          return false;
-        }
+        const uniqueOpts = Array.from(new Set(f.options.map((o) => o.trim()).filter(Boolean)));
         cleanedFields.push({ ...f, label: trimmedLabel, options: uniqueOpts });
       } else {
         cleanedFields.push({ ...f, label: trimmedLabel, options: [] });
       }
+    });
+
+    setFieldErrors(nextErrors);
+    if (firstError) {
+      setError(firstError);
+      return false;
     }
 
     setSaving(true);
@@ -516,9 +536,27 @@ export const FormBuilder = forwardRef<
                           value={field.placeholder ?? ""}
                           maxLength={250}
                           disabled={needsOptions || field.field_type === "date"}
+                          aria-invalid={Boolean(fieldErrors[`placeholder-${idx}`])}
                           placeholder="Hint text shown inside input"
-                          onChange={(e) => updateField(idx, { placeholder: e.target.value })}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateField(idx, { placeholder: val });
+                            if (fieldErrors[`placeholder-${idx}`]) {
+                              setItemError(`placeholder-${idx}`, validatePlaceholder(val));
+                            }
+                          }}
+                          onBlur={() =>
+                            setItemError(
+                              `placeholder-${idx}`,
+                              validatePlaceholder(field.placeholder)
+                            )
+                          }
                         />
+                        {fieldErrors[`placeholder-${idx}`] && (
+                          <p className="text-xs text-destructive">
+                            {fieldErrors[`placeholder-${idx}`]}
+                          </p>
+                        )}
                       </div>
                       <label className="flex h-10 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium">
                         <input

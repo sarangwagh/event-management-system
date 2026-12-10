@@ -48,7 +48,11 @@ export const TicketsBuilder = forwardRef<
     });
   }
 
-  function validateCapacityValue(val: number): string | null {
+  function getTotalTierSeats(list: TicketCategory[]): number {
+    return list.reduce((sum, item) => sum + (Number.isInteger(item.quantity) ? item.quantity : Number(item.quantity) || 0), 0);
+  }
+
+  function validateCapacityValue(val: number, list: TicketCategory[] = categories): string | null {
     if (!Number.isInteger(val) || val < 1 || val > 1000000) {
       return "Max capacity must be a whole number between 1 and 1,000,000.";
     }
@@ -56,25 +60,42 @@ export const TicketsBuilder = forwardRef<
     if (val < booked) {
       return `Cannot be less than booked seats (${booked}).`;
     }
+    const tierSum = getTotalTierSeats(list);
+    if (val < tierSum) {
+      return `Max capacity cannot be less than sum of tier seats (${tierSum}).`;
+    }
     return null;
   }
+
+  const eventStartLocalStr = `${event.event_date}T${event.start_time.slice(0, 5)}`;
 
   function validateWindowDates(startVal: string, endVal: string): {
     startErr: string | null;
     endErr: string | null;
   } {
-    const startErr = !startVal
-      ? "Registration start date is required."
-      : Number.isNaN(new Date(startVal).getTime())
-      ? "Enter a valid start date."
+    const eventStartDate = new Date(eventStartLocalStr);
+    const startDate = startVal ? new Date(startVal) : null;
+    const endDate = endVal ? new Date(endVal) : null;
+
+    let startErr = !startVal
+      ? "Registration opens date is required."
+      : !startDate || Number.isNaN(startDate.getTime())
+      ? "Enter a valid open date."
       : null;
     let endErr = !endVal
-      ? "Registration end date is required."
-      : Number.isNaN(new Date(endVal).getTime())
-      ? "Enter a valid end date."
+      ? "Registration closes date is required."
+      : !endDate || Number.isNaN(endDate.getTime())
+      ? "Enter a valid close date."
       : null;
-    if (!startErr && !endErr && new Date(endVal) <= new Date(startVal)) {
-      endErr = "Registration end date must be after the start date.";
+
+    if (!startErr && startDate && !Number.isNaN(eventStartDate.getTime()) && startDate >= eventStartDate) {
+      startErr = `Must be before event start (${event.event_date} ${event.start_time.slice(0, 5)}).`;
+    }
+    if (!endErr && endDate && !Number.isNaN(eventStartDate.getTime()) && endDate > eventStartDate) {
+      endErr = `Cannot be after event start (${event.event_date} ${event.start_time.slice(0, 5)}).`;
+    }
+    if (!startErr && !endErr && startDate && endDate && endDate <= startDate) {
+      endErr = "Registration closes must be after registration opens.";
     }
     return { startErr, endErr };
   }
@@ -128,7 +149,7 @@ export const TicketsBuilder = forwardRef<
 
   function addPreset(name: string, description: string) {
     if (categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) return;
-    setCategories([
+    const nextCategories = [
       ...categories,
       {
         name,
@@ -137,7 +158,9 @@ export const TicketsBuilder = forwardRef<
         registered_count: 0,
         remaining_seats: 50,
       },
-    ]);
+    ];
+    setCategories(nextCategories);
+    setFieldError("maxCapacity", validateCapacityValue(maxCapacity, nextCategories));
   }
 
   async function handleSave(): Promise<boolean> {
@@ -145,55 +168,48 @@ export const TicketsBuilder = forwardRef<
     setError(null);
     setNotice(null);
 
-    if (!Number.isInteger(maxCapacity) || maxCapacity < 1 || maxCapacity > 1000000) {
-      setError("Max event capacity must be a whole number between 1 and 1,000,000.");
+    const nextFieldErrors: Record<string, string> = {};
+    const capErr = validateCapacityValue(maxCapacity, categories);
+    if (capErr) nextFieldErrors.maxCapacity = capErr;
+
+    const { startErr, endErr } = validateWindowDates(regStartLocal, regEndLocal);
+    if (startErr) nextFieldErrors.regStart = startErr;
+    if (endErr) nextFieldErrors.regEnd = endErr;
+
+    categories.forEach((c, idx) => {
+      const nameErr = validateTierName(c.name, idx, categories);
+      if (nameErr) nextFieldErrors[`tier-name-${idx}`] = nameErr;
+      if ((c.description ?? "").trim().length > 300) {
+        nextFieldErrors[`tier-desc-${idx}`] = "Description cannot exceed 300 characters.";
+      }
+      const qtyErr = validateTierQty(c.quantity, c.registered_count);
+      if (qtyErr) nextFieldErrors[`tier-qty-${idx}`] = qtyErr;
+    });
+
+    setFieldErrors(nextFieldErrors);
+
+    if (capErr) {
+      setError(capErr);
       return false;
     }
 
-    const totalBooked = config?.total_registrations ?? 0;
-    if (maxCapacity < totalBooked) {
-      setError(`Max event capacity cannot be less than already booked seats (${totalBooked}).`);
-      return false;
-    }
-
-    if (!regStartLocal || !regEndLocal) {
-      setError("Please specify both registration start and end dates.");
+    if (startErr || endErr) {
+      setError(startErr || endErr || "Check registration open and close dates.");
       return false;
     }
 
     const startDate = new Date(regStartLocal);
     const endDate = new Date(regEndLocal);
-    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
-      setError("Registration end date must be after the start date.");
-      return false;
-    }
 
     if (categories.length === 0) {
       setError("Add at least one ticket category.");
       return false;
     }
 
-    const seenNames = new Set<string>();
-    for (const c of categories) {
-      const trimmed = c.name.trim();
-      if (!trimmed || trimmed.length > 120) {
-        setError("Every ticket category requires a name (1 to 120 characters).");
-        return false;
-      }
-      const lower = trimmed.toLowerCase();
-      if (seenNames.has(lower)) {
-        setError(`Duplicate ticket category name "${trimmed}" is not allowed.`);
-        return false;
-      }
-      seenNames.add(lower);
-      if (!Number.isInteger(c.quantity) || c.quantity < 1 || c.quantity > 1000000) {
-        setError(`Quantity for "${trimmed}" must be a whole number between 1 and 1,000,000.`);
-        return false;
-      }
-      if (c.quantity < c.registered_count) {
-        setError(`Quantity for "${trimmed}" cannot be below booked seats (${c.registered_count}).`);
-        return false;
-      }
+    const firstTierErr = Object.entries(nextFieldErrors).find(([k]) => k.startsWith("tier-"));
+    if (firstTierErr) {
+      setError(firstTierErr[1]);
+      return false;
     }
 
     setSaving(true);
@@ -322,6 +338,7 @@ export const TicketsBuilder = forwardRef<
             <Input
               id="reg-start"
               type="datetime-local"
+              max={eventStartLocalStr}
               value={regStartLocal}
               aria-invalid={Boolean(fieldErrors.regStart)}
               onChange={(e) => {
@@ -348,19 +365,22 @@ export const TicketsBuilder = forwardRef<
             <Input
               id="reg-end"
               type="datetime-local"
+              max={eventStartLocalStr}
               value={regEndLocal}
               aria-invalid={Boolean(fieldErrors.regEnd)}
               onChange={(e) => {
                 const val = e.target.value;
                 setRegEndLocal(val);
-                if (fieldErrors.regEnd) {
-                  const { endErr } = validateWindowDates(regStartLocal, val);
+                if (fieldErrors.regEnd || fieldErrors.regStart) {
+                  const { startErr, endErr } = validateWindowDates(regStartLocal, val);
                   setFieldError("regEnd", endErr);
+                  if (fieldErrors.regStart) setFieldError("regStart", startErr);
                 }
               }}
               onBlur={() => {
-                const { endErr } = validateWindowDates(regStartLocal, regEndLocal);
+                const { startErr, endErr } = validateWindowDates(regStartLocal, regEndLocal);
                 setFieldError("regEnd", endErr);
+                if (regStartLocal) setFieldError("regStart", startErr);
               }}
             />
             {fieldErrors.regEnd && (
@@ -410,8 +430,8 @@ export const TicketsBuilder = forwardRef<
               type="button"
               size="sm"
               disabled={categories.length >= 25}
-              onClick={() =>
-                setCategories([
+              onClick={() => {
+                const nextCategories = [
                   ...categories,
                   {
                     name: `Tier ${categories.length + 1}`,
@@ -420,8 +440,10 @@ export const TicketsBuilder = forwardRef<
                     registered_count: 0,
                     remaining_seats: 50,
                   },
-                ])
-              }
+                ];
+                setCategories(nextCategories);
+                setFieldError("maxCapacity", validateCapacityValue(maxCapacity, nextCategories));
+              }}
             >
               <Plus className="h-4 w-4" />
               Add Tier
@@ -508,13 +530,17 @@ export const TicketsBuilder = forwardRef<
                     if (fieldErrors[`tier-qty-${idx}`]) {
                       setFieldError(`tier-qty-${idx}`, validateTierQty(qty, cat.registered_count));
                     }
+                    if (fieldErrors.maxCapacity) {
+                      setFieldError("maxCapacity", validateCapacityValue(maxCapacity, next));
+                    }
                   }}
-                  onBlur={() =>
+                  onBlur={() => {
                     setFieldError(
                       `tier-qty-${idx}`,
                       validateTierQty(cat.quantity, cat.registered_count)
-                    )
-                  }
+                    );
+                    setFieldError("maxCapacity", validateCapacityValue(maxCapacity, categories));
+                  }}
                 />
                 {fieldErrors[`tier-qty-${idx}`] && (
                   <p className="text-xs text-destructive">{fieldErrors[`tier-qty-${idx}`]}</p>
@@ -535,7 +561,11 @@ export const TicketsBuilder = forwardRef<
                       ? "Cannot remove a tier with existing registrations"
                       : "Remove tier"
                   }
-                  onClick={() => setCategories(categories.filter((_, i) => i !== idx))}
+                  onClick={() => {
+                    const nextCategories = categories.filter((_, i) => i !== idx);
+                    setCategories(nextCategories);
+                    setFieldError("maxCapacity", validateCapacityValue(maxCapacity, nextCategories));
+                  }}
                 >
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>

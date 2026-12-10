@@ -8,6 +8,7 @@ from app.models.event import Event
 from app.models.registration import Registration
 from app.models.ticket_category import TicketCategory
 from app.schemas.tickets import TicketCategoryOut, TicketsConfigOut, TicketsConfigUpdate
+from app.services.registration import get_event_start_local
 
 router = APIRouter(prefix="/api/events/{event_id}/tickets", tags=["tickets"])
 
@@ -69,6 +70,28 @@ def update_tickets_config(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Max capacity cannot be less than current registrations ({total_registrations}).",
+        )
+
+    event_start_local = get_event_start_local(event.event_date, event.start_time)
+    reg_start_local = (
+        payload.reg_start_at.replace(tzinfo=event_start_local.tzinfo)
+        if payload.reg_start_at.tzinfo is None
+        else payload.reg_start_at.astimezone(event_start_local.tzinfo)
+    )
+    reg_end_local = (
+        payload.reg_end_at.replace(tzinfo=event_start_local.tzinfo)
+        if payload.reg_end_at.tzinfo is None
+        else payload.reg_end_at.astimezone(event_start_local.tzinfo)
+    )
+    if reg_start_local >= event_start_local:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Registration open date & time must be before the event start date & time.",
+        )
+    if reg_end_local > event_start_local:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Registration close date & time cannot be after the event start date & time.",
         )
 
     existing_rows = list(

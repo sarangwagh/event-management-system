@@ -33,7 +33,16 @@ function getTodayIsoLocal(): string {
   return `${y}-${m}-${d}`;
 }
 
-function buildEventSchema(requireFutureOrTodayDate: boolean, originalDate?: string) {
+function getCurrentTimeHHMM(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
+function buildEventSchema(
+  requireFutureOrTodayDate: boolean,
+  originalDate?: string,
+  originalStartTime?: string
+) {
   return z
     .object({
       name: z
@@ -91,7 +100,25 @@ function buildEventSchema(requireFutureOrTodayDate: boolean, originalDate?: stri
     .refine((data) => data.end_time > data.start_time, {
       message: "End time must be after start time",
       path: ["end_time"],
-    });
+    })
+    .refine(
+      (data) => {
+        if (data.event_date !== getTodayIsoLocal()) return true;
+        if (
+          !requireFutureOrTodayDate &&
+          originalDate === data.event_date &&
+          originalStartTime &&
+          data.start_time === originalStartTime
+        ) {
+          return true;
+        }
+        return data.start_time > getCurrentTimeHHMM();
+      },
+      {
+        message: "Start time for today's event must be in the future",
+        path: ["start_time"],
+      }
+    );
 }
 
 type EventFormValues = z.infer<ReturnType<typeof buildEventSchema>>;
@@ -129,7 +156,9 @@ export function EventStudioPage() {
     watch,
     formState: { errors, isSubmitting },
   } = useForm<EventFormValues>({
-    resolver: zodResolver(buildEventSchema(!isEditing, eventData?.event_date)),
+    resolver: zodResolver(
+      buildEventSchema(!isEditing, eventData?.event_date, eventData?.start_time.slice(0, 5))
+    ),
     mode: "onBlur",
     reValidateMode: "onChange",
     defaultValues: {
@@ -462,7 +491,11 @@ export function EventStudioPage() {
                     min={!isEditing ? getTodayIsoLocal() : undefined}
                     max="2100-12-31"
                     aria-invalid={Boolean(errors.event_date)}
-                    {...register("event_date")}
+                    {...register("event_date", {
+                      onBlur: () => {
+                        void trigger("start_time");
+                      },
+                    })}
                   />
                   {errors.event_date && (
                     <p className="text-xs text-destructive">{errors.event_date.message}</p>

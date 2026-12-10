@@ -139,7 +139,7 @@ def test_core_end_to_end_and_isolation() -> None:
         assert ff.status_code == 200
 
         # 5. Ticket categories & publish
-        tk = client.put(
+        bad_cap_tk = client.put(
             f"/api/events/{ev_id}/tickets",
             json={
                 "max_capacity": 2,
@@ -148,6 +148,21 @@ def test_core_end_to_end_and_isolation() -> None:
                 "categories": [
                     {"name": "General", "quantity": 1},
                     {"name": "VIP", "quantity": 2},
+                ],
+            },
+            headers={"Authorization": f"Bearer {tok_a}"},
+        )
+        assert bad_cap_tk.status_code == 422
+
+        tk = client.put(
+            f"/api/events/{ev_id}/tickets",
+            json={
+                "max_capacity": 2,
+                "reg_start_at": "2026-12-01T00:00:00Z",
+                "reg_end_at": "2027-07-14T23:59:00Z",
+                "categories": [
+                    {"name": "General", "quantity": 1},
+                    {"name": "VIP", "quantity": 1},
                 ],
             },
             headers={"Authorization": f"Bearer {tok_a}"},
