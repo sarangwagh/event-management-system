@@ -4,9 +4,25 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.core.validators import validate_safe_media_url
+from app.core.validators import validate_safe_media_url, validate_safe_venue
 
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _clean_text(value: Any, label: str, min_len: int, max_len: int) -> str:
+    """Validate and trim a section field string within length bounds."""
+    if not isinstance(value, str):
+        if min_len > 0:
+            raise ValueError(f"{label} is required.")
+        return ""
+    cleaned = value.strip()
+    if len(cleaned) < min_len:
+        if min_len == 1:
+            raise ValueError(f"{label} is required.")
+        raise ValueError(f"{label} must be at least {min_len} characters.")
+    if len(cleaned) > max_len:
+        raise ValueError(f"{label} cannot exceed {max_len} characters.")
+    return cleaned
 
 
 class ThemeConfig(BaseModel):
@@ -48,17 +64,115 @@ class LandingSection(BaseModel):
         if not self.id or not self.title:
             raise ValueError("Section id and title cannot be blank.")
 
-        # Validate any image URLs embedded in section content to block unsafe schemes.
-        if isinstance(self.content.get("image_url"), str):
-            self.content["image_url"] = validate_safe_media_url(self.content["image_url"])
-        items = self.content.get("items")
-        if isinstance(items, list):
-            for item in items:
-                if isinstance(item, dict):
-                    if isinstance(item.get("image_url"), str):
-                        item["image_url"] = validate_safe_media_url(item["image_url"])
-                    if isinstance(item.get("logo_url"), str):
-                        item["logo_url"] = validate_safe_media_url(item["logo_url"])
+        content = self.content
+        if self.type == "about":
+            content["body"] = _clean_text(content.get("body"), "About description", 5, 5000)
+            if "image_url" in content:
+                content["image_url"] = validate_safe_media_url(content.get("image_url"))
+        elif self.type == "schedule":
+            items = content.get("items")
+            if not isinstance(items, list):
+                raise ValueError("Schedule items must be a list.")
+            if len(items) > 50:
+                raise ValueError("Schedule cannot exceed 50 slots.")
+            if self.enabled and len(items) == 0:
+                raise ValueError("Schedule section requires at least one slot.")
+            cleaned_items: list[dict[str, Any]] = []
+            for idx, item in enumerate(items, start=1):
+                if not isinstance(item, dict):
+                    raise ValueError(f"Schedule slot #{idx} must be an object.")
+                cleaned_items.append(
+                    {
+                        "time": _clean_text(item.get("time"), f"Schedule slot #{idx} time", 1, 40),
+                        "title": _clean_text(item.get("title"), f"Schedule slot #{idx} title", 2, 150),
+                        "description": _clean_text(
+                            item.get("description") or "",
+                            f"Schedule slot #{idx} description",
+                            0,
+                            500,
+                        ),
+                    }
+                )
+            content["items"] = cleaned_items
+        elif self.type == "speakers":
+            items = content.get("items")
+            if not isinstance(items, list):
+                raise ValueError("Speakers must be a list.")
+            if len(items) > 50:
+                raise ValueError("Speakers cannot exceed 50 entries.")
+            cleaned_items = []
+            for idx, item in enumerate(items, start=1):
+                if not isinstance(item, dict):
+                    raise ValueError(f"Speaker #{idx} must be an object.")
+                cleaned_items.append(
+                    {
+                        "name": _clean_text(item.get("name"), f"Speaker #{idx} name", 2, 120),
+                        "role": _clean_text(item.get("role"), f"Speaker #{idx} role", 2, 120),
+                        "bio": _clean_text(item.get("bio") or "", f"Speaker #{idx} bio", 0, 500),
+                        "image_url": validate_safe_media_url(item.get("image_url")),
+                    }
+                )
+            content["items"] = cleaned_items
+        elif self.type == "sponsors":
+            items = content.get("items")
+            if not isinstance(items, list):
+                raise ValueError("Sponsors must be a list.")
+            if len(items) > 50:
+                raise ValueError("Sponsors cannot exceed 50 entries.")
+            cleaned_items = []
+            for idx, item in enumerate(items, start=1):
+                if not isinstance(item, dict):
+                    raise ValueError(f"Sponsor #{idx} must be an object.")
+                cleaned_items.append(
+                    {
+                        "name": _clean_text(item.get("name"), f"Sponsor #{idx} name", 2, 120),
+                        "tier": _clean_text(item.get("tier"), f"Sponsor #{idx} tier", 2, 80),
+                        "logo_url": validate_safe_media_url(item.get("logo_url")),
+                    }
+                )
+            content["items"] = cleaned_items
+        elif self.type == "venue":
+            venue_name = _clean_text(
+                content.get("venue_name"), "Venue name / platform", 2, 300
+            )
+            content["venue_name"] = validate_safe_venue(venue_name)
+            mode_val = _clean_text(content.get("mode"), "Venue mode", 2, 50).lower()
+            if mode_val not in ("online", "offline"):
+                raise ValueError("Venue mode must be 'online' or 'offline'.")
+            content["mode"] = mode_val
+            content["instructions"] = _clean_text(
+                content.get("instructions") or "", "Venue instructions", 0, 1000
+            )
+        elif self.type == "faqs":
+            items = content.get("items")
+            if not isinstance(items, list):
+                raise ValueError("FAQs must be a list.")
+            if len(items) > 50:
+                raise ValueError("FAQs cannot exceed 50 entries.")
+            if self.enabled and len(items) == 0:
+                raise ValueError("FAQs section requires at least one FAQ item.")
+            cleaned_items = []
+            for idx, item in enumerate(items, start=1):
+                if not isinstance(item, dict):
+                    raise ValueError(f"FAQ #{idx} must be an object.")
+                cleaned_items.append(
+                    {
+                        "question": _clean_text(
+                            item.get("question"), f"FAQ #{idx} question", 3, 300
+                        ),
+                        "answer": _clean_text(item.get("answer"), f"FAQ #{idx} answer", 2, 1500),
+                    }
+                )
+            content["items"] = cleaned_items
+        elif self.type == "contact":
+            content["organizer"] = _clean_text(
+                content.get("organizer"), "Organizer name", 2, 200
+            )
+            content["contact"] = _clean_text(
+                content.get("contact"), "Contact email / phone", 5, 300
+            )
+            content["note"] = _clean_text(content.get("note") or "", "Helpdesk note", 0, 500)
+
         return self
 
 
@@ -79,7 +193,14 @@ class LandingPageUpdate(BaseModel):
             raise ValueError("Headline must be at least 2 characters.")
         if self.subheadline is not None:
             self.subheadline = self.subheadline.strip() or None
-        self.highlights = [h.strip() for h in self.highlights if isinstance(h, str) and h.strip()]
+        cleaned_highlights: list[str] = []
+        for h in self.highlights:
+            if isinstance(h, str) and h.strip():
+                trimmed = h.strip()
+                if len(trimmed) > 120:
+                    raise ValueError("Each highlight cannot exceed 120 characters.")
+                cleaned_highlights.append(trimmed)
+        self.highlights = cleaned_highlights
         return self
 
 

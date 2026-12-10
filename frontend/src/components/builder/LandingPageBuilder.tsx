@@ -59,6 +59,104 @@ const SECTION_CATALOG: { type: LandingSectionType; label: string }[] = [
   { type: "contact", label: "Contact Information" },
 ];
 
+const UNSAFE_SCHEME_RE = /^\s*(javascript|data|vbscript)\s*:/i;
+
+function checkTextLength(
+  raw: unknown,
+  label: string,
+  minLen: number,
+  maxLen: number
+): string | null {
+  const trimmed = typeof raw === "string" ? raw.trim() : "";
+  if (trimmed.length < minLen) {
+    if (minLen <= 1) return `${label} is required.`;
+    return `${label} must be at least ${minLen} characters.`;
+  }
+  if (trimmed.length > maxLen) {
+    return `${label} cannot exceed ${maxLen} characters.`;
+  }
+  return null;
+}
+
+function validateSectionFields(section: LandingSection): Record<string, string> {
+  const errs: Record<string, string> = {};
+  const titleErr = checkTextLength(section.title, "Section title", 1, 120);
+  if (titleErr) errs.title = titleErr;
+
+  const content = section.content;
+  if (section.type === "about") {
+    const bodyErr = checkTextLength(content.body, "About description", 5, 5000);
+    if (bodyErr) errs.body = bodyErr;
+  } else if (section.type === "schedule") {
+    const items = Array.isArray(content.items) ? (content.items as ScheduleItem[]) : [];
+    if (section.enabled && items.length === 0) {
+      errs.items_empty = "Add at least one schedule slot or hide this section.";
+    }
+    items.forEach((item, idx) => {
+      const timeErr = checkTextLength(item.time, "Time", 1, 40);
+      if (timeErr) errs[`item-${idx}-time`] = timeErr;
+      const itemTitleErr = checkTextLength(item.title, "Session title", 2, 150);
+      if (itemTitleErr) errs[`item-${idx}-title`] = itemTitleErr;
+      const descErr = checkTextLength(item.description ?? "", "Description", 0, 500);
+      if (descErr) errs[`item-${idx}-description`] = descErr;
+    });
+  } else if (section.type === "speakers") {
+    const items = Array.isArray(content.items) ? (content.items as SpeakerItem[]) : [];
+    items.forEach((item, idx) => {
+      const nameErr = checkTextLength(item.name, "Speaker name", 2, 120);
+      if (nameErr) errs[`item-${idx}-name`] = nameErr;
+      const roleErr = checkTextLength(item.role, "Role / organization", 2, 120);
+      if (roleErr) errs[`item-${idx}-role`] = roleErr;
+      const bioErr = checkTextLength(item.bio ?? "", "Bio", 0, 500);
+      if (bioErr) errs[`item-${idx}-bio`] = bioErr;
+    });
+  } else if (section.type === "sponsors") {
+    const items = Array.isArray(content.items) ? (content.items as SponsorItem[]) : [];
+    items.forEach((item, idx) => {
+      const nameErr = checkTextLength(item.name, "Sponsor name", 2, 120);
+      if (nameErr) errs[`item-${idx}-name`] = nameErr;
+      const tierErr = checkTextLength(item.tier, "Sponsor tier", 2, 80);
+      if (tierErr) errs[`item-${idx}-tier`] = tierErr;
+    });
+  } else if (section.type === "venue") {
+    const venueErr = checkTextLength(content.venue_name, "Venue name / platform", 2, 300);
+    if (venueErr) {
+      errs.venue_name = venueErr;
+    } else if (
+      typeof content.venue_name === "string" &&
+      UNSAFE_SCHEME_RE.test(content.venue_name)
+    ) {
+      errs.venue_name = "Venue or link contains an unsupported URL scheme.";
+    }
+    const modeVal = typeof content.mode === "string" ? content.mode.trim().toLowerCase() : "";
+    if (modeVal !== "online" && modeVal !== "offline") {
+      errs.mode = "Mode must be either 'online' or 'offline'.";
+    }
+    const instErr = checkTextLength(content.instructions ?? "", "Instructions", 0, 1000);
+    if (instErr) errs.instructions = instErr;
+  } else if (section.type === "faqs") {
+    const items = Array.isArray(content.items) ? (content.items as FaqItem[]) : [];
+    if (section.enabled && items.length === 0) {
+      errs.items_empty = "Add at least one FAQ item or hide this section.";
+    }
+    items.forEach((item, idx) => {
+      const qErr = checkTextLength(item.question, "Question", 3, 300);
+      if (qErr) errs[`item-${idx}-question`] = qErr;
+      const aErr = checkTextLength(item.answer, "Answer", 2, 1500);
+      if (aErr) errs[`item-${idx}-answer`] = aErr;
+    });
+  } else if (section.type === "contact") {
+    const orgErr = checkTextLength(content.organizer, "Organizer name", 2, 200);
+    if (orgErr) errs.organizer = orgErr;
+    const contactErr = checkTextLength(content.contact, "Contact info", 5, 300);
+    if (contactErr) errs.contact = contactErr;
+    const noteErr = checkTextLength(content.note ?? "", "Helpdesk note", 0, 500);
+    if (noteErr) errs.note = noteErr;
+  }
+
+  return errs;
+}
+
 function createDefaultSection(type: LandingSectionType, event: EventSummary): LandingSection {
   const uniqueSuffix =
     typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -146,6 +244,7 @@ export const LandingPageBuilder = forwardRef<
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [sectionErrors, setSectionErrors] = useState<Record<string, Record<string, string>>>({});
 
   function setSingleFieldError(key: string, msg: string | null) {
     setFieldErrors((prev) => {
@@ -253,11 +352,22 @@ export const LandingPageBuilder = forwardRef<
       return false;
     }
 
+    const nextSectionErrors: Record<string, Record<string, string>> = {};
+    let firstSectionErrorMsg: string | null = null;
     for (const sec of config.sections) {
-      if (!sec.title.trim()) {
-        setError(`Every section must have a title (check ${sec.type}).`);
-        return false;
+      const secErrs = validateSectionFields(sec);
+      if (Object.keys(secErrs).length > 0) {
+        nextSectionErrors[sec.id] = secErrs;
+        if (!firstSectionErrorMsg) {
+          const firstMsg = Object.values(secErrs)[0];
+          firstSectionErrorMsg = `Please fix validation errors in "${sec.title.trim() || sec.type}": ${firstMsg}`;
+        }
       }
+    }
+    setSectionErrors(nextSectionErrors);
+    if (firstSectionErrorMsg) {
+      setError(firstSectionErrorMsg);
+      return false;
     }
 
     setSaving(true);
@@ -300,12 +410,48 @@ export const LandingPageBuilder = forwardRef<
     setConfig({ ...config, sections: next });
   }
 
+  function updateSectionFieldError(section: LandingSection, fieldKey: string, forceValidate = false) {
+    setSectionErrors((prev) => {
+      const current = prev[section.id] ?? {};
+      const shouldCheck = forceValidate || Boolean(current[fieldKey]);
+      if (!shouldCheck) return prev;
+      const latestErrs = validateSectionFields(section);
+      const nextForSec = { ...current };
+      if (latestErrs[fieldKey]) nextForSec[fieldKey] = latestErrs[fieldKey];
+      else delete nextForSec[fieldKey];
+      const nextAll = { ...prev };
+      if (Object.keys(nextForSec).length > 0) nextAll[section.id] = nextForSec;
+      else delete nextAll[section.id];
+      return nextAll;
+    });
+  }
+
+  function revalidateSectionIfNeeded(section: LandingSection) {
+    setSectionErrors((prev) => {
+      if (!prev[section.id]) return prev;
+      const fresh = validateSectionFields(section);
+      const nextAll = { ...prev };
+      if (Object.keys(fresh).length > 0) nextAll[section.id] = fresh;
+      else delete nextAll[section.id];
+      return nextAll;
+    });
+  }
+
   function removeSection(index: number) {
     if (!config) return;
+    const removed = config.sections[index];
     setConfig({
       ...config,
       sections: config.sections.filter((_, idx) => idx !== index),
     });
+    if (removed) {
+      setSectionErrors((prev) => {
+        if (!prev[removed.id]) return prev;
+        const next = { ...prev };
+        delete next[removed.id];
+        return next;
+      });
+    }
   }
 
   function addSection() {
@@ -704,11 +850,20 @@ export const LandingPageBuilder = forwardRef<
                   <SectionEditorCard
                     key={section.id}
                     section={section}
+                    errors={sectionErrors[section.id] ?? {}}
                     index={idx}
                     total={config.sections.length}
                     onMove={(dir) => moveSection(idx, dir)}
                     onRemove={() => removeSection(idx)}
-                    onChange={(updated) => updateSection(idx, updated)}
+                    onChange={(updated, changedKey) => {
+                      updateSection(idx, updated);
+                      if (changedKey) {
+                        updateSectionFieldError(updated, changedKey, false);
+                      } else {
+                        revalidateSectionIfNeeded(updated);
+                      }
+                    }}
+                    onBlurField={(fieldKey) => updateSectionFieldError(section, fieldKey, true)}
                     onUploadImage={handleUploadSectionImage}
                   />
                 ))}
@@ -911,30 +1066,25 @@ export const LandingPageBuilder = forwardRef<
 
 function SectionEditorCard({
   section,
+  errors,
   index,
   total,
   onMove,
   onRemove,
   onChange,
+  onBlurField,
   onUploadImage,
 }: {
   section: LandingSection;
+  errors: Record<string, string>;
   index: number;
   total: number;
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
-  onChange: (updated: LandingSection) => void;
+  onChange: (updated: LandingSection, changedKey?: string) => void;
+  onBlurField: (fieldKey: string) => void;
   onUploadImage: (file: File, onDone: (url: string) => void) => Promise<void>;
 }) {
-  const [titleError, setTitleError] = useState<string | null>(null);
-
-  function validateTitle(val: string): string | null {
-    const trimmed = val.trim();
-    if (!trimmed) return "Section title is required.";
-    if (trimmed.length > 120) return "Section title cannot exceed 120 characters.";
-    return null;
-  }
-
   return (
     <div className={`rounded-xl border p-4 ${section.enabled ? "bg-white" : "bg-slate-50 opacity-75"}`}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
@@ -946,17 +1096,16 @@ function SectionEditorCard({
             <Input
               maxLength={120}
               value={section.title}
-              aria-invalid={Boolean(titleError)}
+              aria-invalid={Boolean(errors.title)}
               onChange={(e) => {
-                const val = e.target.value;
-                onChange({ ...section, title: val });
-                if (titleError) setTitleError(validateTitle(val));
+                const updated = { ...section, title: e.target.value };
+                onChange(updated, "title");
               }}
-              onBlur={() => setTitleError(validateTitle(section.title))}
+              onBlur={() => onBlurField("title")}
               className="h-8 max-w-xs font-medium"
             />
           </div>
-          {titleError && <p className="text-xs text-destructive">{titleError}</p>}
+          {errors.title && <p className="text-xs text-destructive">{errors.title}</p>}
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -1002,14 +1151,22 @@ function SectionEditorCard({
 
       {section.type === "about" && (
         <div className="space-y-3">
-          <Textarea
-            maxLength={5000}
-            placeholder="Describe your event..."
-            value={typeof section.content.body === "string" ? section.content.body : ""}
-            onChange={(e) =>
-              onChange({ ...section, content: { ...section.content, body: e.target.value } })
-            }
-          />
+          <div className="space-y-1">
+            <Textarea
+              maxLength={5000}
+              aria-invalid={Boolean(errors.body)}
+              placeholder="Describe your event (at least 5 characters)..."
+              value={typeof section.content.body === "string" ? section.content.body : ""}
+              onChange={(e) =>
+                onChange(
+                  { ...section, content: { ...section.content, body: e.target.value } },
+                  "body"
+                )
+              }
+              onBlur={() => onBlurField("body")}
+            />
+            {errors.body && <p className="text-xs text-destructive">{errors.body}</p>}
+          </div>
           <div className="flex items-center gap-3">
             <Input
               type="file"
@@ -1041,14 +1198,22 @@ function SectionEditorCard({
       {section.type === "schedule" && (
         <ScheduleItemsEditor
           items={Array.isArray(section.content.items) ? (section.content.items as ScheduleItem[]) : []}
-          onUpdate={(items) => onChange({ ...section, content: { ...section.content, items } })}
+          errors={errors}
+          onUpdate={(items, changedKey) =>
+            onChange({ ...section, content: { ...section.content, items } }, changedKey)
+          }
+          onBlurField={onBlurField}
         />
       )}
 
       {section.type === "speakers" && (
         <SpeakersEditor
           items={Array.isArray(section.content.items) ? (section.content.items as SpeakerItem[]) : []}
-          onUpdate={(items) => onChange({ ...section, content: { ...section.content, items } })}
+          errors={errors}
+          onUpdate={(items, changedKey) =>
+            onChange({ ...section, content: { ...section.content, items } }, changedKey)
+          }
+          onBlurField={onBlurField}
           onUploadImage={onUploadImage}
         />
       )}
@@ -1056,80 +1221,136 @@ function SectionEditorCard({
       {section.type === "sponsors" && (
         <SponsorsEditor
           items={Array.isArray(section.content.items) ? (section.content.items as SponsorItem[]) : []}
-          onUpdate={(items) => onChange({ ...section, content: { ...section.content, items } })}
+          errors={errors}
+          onUpdate={(items, changedKey) =>
+            onChange({ ...section, content: { ...section.content, items } }, changedKey)
+          }
+          onBlurField={onBlurField}
           onUploadImage={onUploadImage}
         />
       )}
 
       {section.type === "venue" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Input
-            maxLength={300}
-            placeholder="Venue Name / Platform"
-            value={typeof section.content.venue_name === "string" ? section.content.venue_name : ""}
-            onChange={(e) =>
-              onChange({ ...section, content: { ...section.content, venue_name: e.target.value } })
-            }
-          />
-          <Input
-            maxLength={50}
-            placeholder="Mode (online / offline)"
-            value={typeof section.content.mode === "string" ? section.content.mode : ""}
-            onChange={(e) =>
-              onChange({ ...section, content: { ...section.content, mode: e.target.value } })
-            }
-          />
-          <Textarea
-            className="sm:col-span-2"
-            maxLength={1000}
-            placeholder="Directions, check-in gate, or online joining notes"
-            value={
-              typeof section.content.instructions === "string" ? section.content.instructions : ""
-            }
-            onChange={(e) =>
-              onChange({
-                ...section,
-                content: { ...section.content, instructions: e.target.value },
-              })
-            }
-          />
+          <div className="space-y-1">
+            <Input
+              maxLength={300}
+              aria-invalid={Boolean(errors.venue_name)}
+              placeholder="Venue Name / Platform *"
+              value={typeof section.content.venue_name === "string" ? section.content.venue_name : ""}
+              onChange={(e) =>
+                onChange(
+                  { ...section, content: { ...section.content, venue_name: e.target.value } },
+                  "venue_name"
+                )
+              }
+              onBlur={() => onBlurField("venue_name")}
+            />
+            {errors.venue_name && <p className="text-xs text-destructive">{errors.venue_name}</p>}
+          </div>
+          <div className="space-y-1">
+            <Input
+              maxLength={50}
+              aria-invalid={Boolean(errors.mode)}
+              placeholder="Mode (online / offline) *"
+              value={typeof section.content.mode === "string" ? section.content.mode : ""}
+              onChange={(e) =>
+                onChange(
+                  { ...section, content: { ...section.content, mode: e.target.value } },
+                  "mode"
+                )
+              }
+              onBlur={() => onBlurField("mode")}
+            />
+            {errors.mode && <p className="text-xs text-destructive">{errors.mode}</p>}
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <Textarea
+              maxLength={1000}
+              aria-invalid={Boolean(errors.instructions)}
+              placeholder="Directions, check-in gate, or online joining notes"
+              value={
+                typeof section.content.instructions === "string" ? section.content.instructions : ""
+              }
+              onChange={(e) =>
+                onChange(
+                  {
+                    ...section,
+                    content: { ...section.content, instructions: e.target.value },
+                  },
+                  "instructions"
+                )
+              }
+              onBlur={() => onBlurField("instructions")}
+            />
+            {errors.instructions && (
+              <p className="text-xs text-destructive">{errors.instructions}</p>
+            )}
+          </div>
         </div>
       )}
 
       {section.type === "faqs" && (
         <FaqsEditor
           items={Array.isArray(section.content.items) ? (section.content.items as FaqItem[]) : []}
-          onUpdate={(items) => onChange({ ...section, content: { ...section.content, items } })}
+          errors={errors}
+          onUpdate={(items, changedKey) =>
+            onChange({ ...section, content: { ...section.content, items } }, changedKey)
+          }
+          onBlurField={onBlurField}
         />
       )}
 
       {section.type === "contact" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Input
-            maxLength={200}
-            placeholder="Organizer Name"
-            value={typeof section.content.organizer === "string" ? section.content.organizer : ""}
-            onChange={(e) =>
-              onChange({ ...section, content: { ...section.content, organizer: e.target.value } })
-            }
-          />
-          <Input
-            maxLength={300}
-            placeholder="Email / Phone"
-            value={typeof section.content.contact === "string" ? section.content.contact : ""}
-            onChange={(e) =>
-              onChange({ ...section, content: { ...section.content, contact: e.target.value } })
-            }
-          />
-          <Input
-            className="sm:col-span-2"
-            maxLength={500}
-            placeholder="Optional helpdesk note"
-            value={typeof section.content.note === "string" ? section.content.note : ""}
-            onChange={(e) =>
-              onChange({ ...section, content: { ...section.content, note: e.target.value } })
-            }
-          />
+          <div className="space-y-1">
+            <Input
+              maxLength={200}
+              aria-invalid={Boolean(errors.organizer)}
+              placeholder="Organizer Name *"
+              value={typeof section.content.organizer === "string" ? section.content.organizer : ""}
+              onChange={(e) =>
+                onChange(
+                  { ...section, content: { ...section.content, organizer: e.target.value } },
+                  "organizer"
+                )
+              }
+              onBlur={() => onBlurField("organizer")}
+            />
+            {errors.organizer && <p className="text-xs text-destructive">{errors.organizer}</p>}
+          </div>
+          <div className="space-y-1">
+            <Input
+              maxLength={300}
+              aria-invalid={Boolean(errors.contact)}
+              placeholder="Email / Phone *"
+              value={typeof section.content.contact === "string" ? section.content.contact : ""}
+              onChange={(e) =>
+                onChange(
+                  { ...section, content: { ...section.content, contact: e.target.value } },
+                  "contact"
+                )
+              }
+              onBlur={() => onBlurField("contact")}
+            />
+            {errors.contact && <p className="text-xs text-destructive">{errors.contact}</p>}
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <Input
+              maxLength={500}
+              aria-invalid={Boolean(errors.note)}
+              placeholder="Optional helpdesk note"
+              value={typeof section.content.note === "string" ? section.content.note : ""}
+              onChange={(e) =>
+                onChange(
+                  { ...section, content: { ...section.content, note: e.target.value } },
+                  "note"
+                )
+              }
+              onBlur={() => onBlurField("note")}
+            />
+            {errors.note && <p className="text-xs text-destructive">{errors.note}</p>}
+          </div>
         </div>
       )}
     </div>
@@ -1138,36 +1359,54 @@ function SectionEditorCard({
 
 function ScheduleItemsEditor({
   items,
+  errors,
   onUpdate,
+  onBlurField,
 }: {
   items: ScheduleItem[];
-  onUpdate: (items: ScheduleItem[]) => void;
+  errors: Record<string, string>;
+  onUpdate: (items: ScheduleItem[], changedKey?: string) => void;
+  onBlurField: (fieldKey: string) => void;
 }) {
   return (
     <div className="space-y-2">
+      {errors.items_empty && <p className="text-xs text-destructive">{errors.items_empty}</p>}
       {items.map((item, idx) => (
         <div key={idx} className="grid gap-2 rounded-lg border bg-slate-50 p-2.5 sm:grid-cols-4">
-          <Input
-            maxLength={40}
-            placeholder="10:00 AM"
-            value={item.time}
-            onChange={(e) => {
-              const next = [...items];
-              next[idx] = { ...item, time: e.target.value };
-              onUpdate(next);
-            }}
-          />
-          <Input
-            className="sm:col-span-2"
-            maxLength={150}
-            placeholder="Session Title"
-            value={item.title}
-            onChange={(e) => {
-              const next = [...items];
-              next[idx] = { ...item, title: e.target.value };
-              onUpdate(next);
-            }}
-          />
+          <div className="space-y-1">
+            <Input
+              maxLength={40}
+              aria-invalid={Boolean(errors[`item-${idx}-time`])}
+              placeholder="10:00 AM *"
+              value={item.time}
+              onChange={(e) => {
+                const next = [...items];
+                next[idx] = { ...item, time: e.target.value };
+                onUpdate(next, `item-${idx}-time`);
+              }}
+              onBlur={() => onBlurField(`item-${idx}-time`)}
+            />
+            {errors[`item-${idx}-time`] && (
+              <p className="text-xs text-destructive">{errors[`item-${idx}-time`]}</p>
+            )}
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <Input
+              maxLength={150}
+              aria-invalid={Boolean(errors[`item-${idx}-title`])}
+              placeholder="Session Title *"
+              value={item.title}
+              onChange={(e) => {
+                const next = [...items];
+                next[idx] = { ...item, title: e.target.value };
+                onUpdate(next, `item-${idx}-title`);
+              }}
+              onBlur={() => onBlurField(`item-${idx}-title`)}
+            />
+            {errors[`item-${idx}-title`] && (
+              <p className="text-xs text-destructive">{errors[`item-${idx}-title`]}</p>
+            )}
+          </div>
           <Button
             type="button"
             variant="ghost"
@@ -1176,24 +1415,31 @@ function ScheduleItemsEditor({
           >
             Remove
           </Button>
-          <Input
-            className="sm:col-span-4"
-            maxLength={500}
-            placeholder="Short description"
-            value={item.description}
-            onChange={(e) => {
-              const next = [...items];
-              next[idx] = { ...item, description: e.target.value };
-              onUpdate(next);
-            }}
-          />
+          <div className="space-y-1 sm:col-span-4">
+            <Input
+              maxLength={500}
+              aria-invalid={Boolean(errors[`item-${idx}-description`])}
+              placeholder="Short description"
+              value={item.description}
+              onChange={(e) => {
+                const next = [...items];
+                next[idx] = { ...item, description: e.target.value };
+                onUpdate(next, `item-${idx}-description`);
+              }}
+              onBlur={() => onBlurField(`item-${idx}-description`)}
+            />
+            {errors[`item-${idx}-description`] && (
+              <p className="text-xs text-destructive">{errors[`item-${idx}-description`]}</p>
+            )}
+          </div>
         </div>
       ))}
       <Button
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => onUpdate([...items, { time: "", title: "", description: "" }])}
+        disabled={items.length >= 50}
+        onClick={() => onUpdate([...items, { time: "", title: "", description: "" }], "items_empty")}
       >
         <Plus className="h-3.5 w-3.5" />
         Add Schedule Slot
@@ -1204,48 +1450,72 @@ function ScheduleItemsEditor({
 
 function SpeakersEditor({
   items,
+  errors,
   onUpdate,
+  onBlurField,
   onUploadImage,
 }: {
   items: SpeakerItem[];
-  onUpdate: (items: SpeakerItem[]) => void;
+  errors: Record<string, string>;
+  onUpdate: (items: SpeakerItem[], changedKey?: string) => void;
+  onBlurField: (fieldKey: string) => void;
   onUploadImage: (file: File, onDone: (url: string) => void) => Promise<void>;
 }) {
   return (
     <div className="space-y-2">
       {items.map((item, idx) => (
         <div key={idx} className="grid gap-2 rounded-lg border bg-slate-50 p-2.5 sm:grid-cols-2">
-          <Input
-            maxLength={120}
-            placeholder="Speaker Name"
-            value={item.name}
-            onChange={(e) => {
-              const next = [...items];
-              next[idx] = { ...item, name: e.target.value };
-              onUpdate(next);
-            }}
-          />
-          <Input
-            maxLength={120}
-            placeholder="Role / Organization"
-            value={item.role}
-            onChange={(e) => {
-              const next = [...items];
-              next[idx] = { ...item, role: e.target.value };
-              onUpdate(next);
-            }}
-          />
-          <Input
-            className="sm:col-span-2"
-            maxLength={500}
-            placeholder="Short bio"
-            value={item.bio}
-            onChange={(e) => {
-              const next = [...items];
-              next[idx] = { ...item, bio: e.target.value };
-              onUpdate(next);
-            }}
-          />
+          <div className="space-y-1">
+            <Input
+              maxLength={120}
+              aria-invalid={Boolean(errors[`item-${idx}-name`])}
+              placeholder="Speaker Name *"
+              value={item.name}
+              onChange={(e) => {
+                const next = [...items];
+                next[idx] = { ...item, name: e.target.value };
+                onUpdate(next, `item-${idx}-name`);
+              }}
+              onBlur={() => onBlurField(`item-${idx}-name`)}
+            />
+            {errors[`item-${idx}-name`] && (
+              <p className="text-xs text-destructive">{errors[`item-${idx}-name`]}</p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <Input
+              maxLength={120}
+              aria-invalid={Boolean(errors[`item-${idx}-role`])}
+              placeholder="Role / Organization *"
+              value={item.role}
+              onChange={(e) => {
+                const next = [...items];
+                next[idx] = { ...item, role: e.target.value };
+                onUpdate(next, `item-${idx}-role`);
+              }}
+              onBlur={() => onBlurField(`item-${idx}-role`)}
+            />
+            {errors[`item-${idx}-role`] && (
+              <p className="text-xs text-destructive">{errors[`item-${idx}-role`]}</p>
+            )}
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <Input
+              maxLength={500}
+              aria-invalid={Boolean(errors[`item-${idx}-bio`])}
+              placeholder="Short bio"
+              value={item.bio}
+              onChange={(e) => {
+                const next = [...items];
+                next[idx] = { ...item, bio: e.target.value };
+                onUpdate(next, `item-${idx}-bio`);
+              }}
+              onBlur={() => onBlurField(`item-${idx}-bio`)}
+            />
+            {errors[`item-${idx}-bio`] && (
+              <p className="text-xs text-destructive">{errors[`item-${idx}-bio`]}</p>
+            )}
+          </div>
           <Input
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -1273,6 +1543,7 @@ function SpeakersEditor({
         type="button"
         variant="outline"
         size="sm"
+        disabled={items.length >= 50}
         onClick={() => onUpdate([...items, { name: "", role: "", bio: "", image_url: null }])}
       >
         <Plus className="h-3.5 w-3.5" />
@@ -1284,37 +1555,55 @@ function SpeakersEditor({
 
 function SponsorsEditor({
   items,
+  errors,
   onUpdate,
+  onBlurField,
   onUploadImage,
 }: {
   items: SponsorItem[];
-  onUpdate: (items: SponsorItem[]) => void;
+  errors: Record<string, string>;
+  onUpdate: (items: SponsorItem[], changedKey?: string) => void;
+  onBlurField: (fieldKey: string) => void;
   onUploadImage: (file: File, onDone: (url: string) => void) => Promise<void>;
 }) {
   return (
     <div className="space-y-2">
       {items.map((item, idx) => (
         <div key={idx} className="grid gap-2 rounded-lg border bg-slate-50 p-2.5 sm:grid-cols-3">
-          <Input
-            maxLength={120}
-            placeholder="Sponsor Name"
-            value={item.name}
-            onChange={(e) => {
-              const next = [...items];
-              next[idx] = { ...item, name: e.target.value };
-              onUpdate(next);
-            }}
-          />
-          <Input
-            maxLength={80}
-            placeholder="Tier (e.g. Platinum)"
-            value={item.tier}
-            onChange={(e) => {
-              const next = [...items];
-              next[idx] = { ...item, tier: e.target.value };
-              onUpdate(next);
-            }}
-          />
+          <div className="space-y-1">
+            <Input
+              maxLength={120}
+              aria-invalid={Boolean(errors[`item-${idx}-name`])}
+              placeholder="Sponsor Name *"
+              value={item.name}
+              onChange={(e) => {
+                const next = [...items];
+                next[idx] = { ...item, name: e.target.value };
+                onUpdate(next, `item-${idx}-name`);
+              }}
+              onBlur={() => onBlurField(`item-${idx}-name`)}
+            />
+            {errors[`item-${idx}-name`] && (
+              <p className="text-xs text-destructive">{errors[`item-${idx}-name`]}</p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <Input
+              maxLength={80}
+              aria-invalid={Boolean(errors[`item-${idx}-tier`])}
+              placeholder="Tier (e.g. Platinum) *"
+              value={item.tier}
+              onChange={(e) => {
+                const next = [...items];
+                next[idx] = { ...item, tier: e.target.value };
+                onUpdate(next, `item-${idx}-tier`);
+              }}
+              onBlur={() => onBlurField(`item-${idx}-tier`)}
+            />
+            {errors[`item-${idx}-tier`] && (
+              <p className="text-xs text-destructive">{errors[`item-${idx}-tier`]}</p>
+            )}
+          </div>
           <Button
             type="button"
             variant="ghost"
@@ -1343,6 +1632,7 @@ function SponsorsEditor({
         type="button"
         variant="outline"
         size="sm"
+        disabled={items.length >= 50}
         onClick={() => onUpdate([...items, { name: "", tier: "Partner", logo_url: null }])}
       >
         <Plus className="h-3.5 w-3.5" />
@@ -1354,26 +1644,38 @@ function SponsorsEditor({
 
 function FaqsEditor({
   items,
+  errors,
   onUpdate,
+  onBlurField,
 }: {
   items: FaqItem[];
-  onUpdate: (items: FaqItem[]) => void;
+  errors: Record<string, string>;
+  onUpdate: (items: FaqItem[], changedKey?: string) => void;
+  onBlurField: (fieldKey: string) => void;
 }) {
   return (
     <div className="space-y-2">
+      {errors.items_empty && <p className="text-xs text-destructive">{errors.items_empty}</p>}
       {items.map((item, idx) => (
         <div key={idx} className="space-y-2 rounded-lg border bg-slate-50 p-2.5">
-          <div className="flex gap-2">
-            <Input
-              maxLength={300}
-              placeholder="Question"
-              value={item.question}
-              onChange={(e) => {
-                const next = [...items];
-                next[idx] = { ...item, question: e.target.value };
-                onUpdate(next);
-              }}
-            />
+          <div className="flex items-start gap-2">
+            <div className="flex-1 space-y-1">
+              <Input
+                maxLength={300}
+                aria-invalid={Boolean(errors[`item-${idx}-question`])}
+                placeholder="Question *"
+                value={item.question}
+                onChange={(e) => {
+                  const next = [...items];
+                  next[idx] = { ...item, question: e.target.value };
+                  onUpdate(next, `item-${idx}-question`);
+                }}
+                onBlur={() => onBlurField(`item-${idx}-question`)}
+              />
+              {errors[`item-${idx}-question`] && (
+                <p className="text-xs text-destructive">{errors[`item-${idx}-question`]}</p>
+              )}
+            </div>
             <Button
               type="button"
               variant="ghost"
@@ -1383,23 +1685,31 @@ function FaqsEditor({
               Remove
             </Button>
           </div>
-          <Textarea
-            maxLength={1500}
-            placeholder="Answer"
-            value={item.answer}
-            onChange={(e) => {
-              const next = [...items];
-              next[idx] = { ...item, answer: e.target.value };
-              onUpdate(next);
-            }}
-          />
+          <div className="space-y-1">
+            <Textarea
+              maxLength={1500}
+              aria-invalid={Boolean(errors[`item-${idx}-answer`])}
+              placeholder="Answer *"
+              value={item.answer}
+              onChange={(e) => {
+                const next = [...items];
+                next[idx] = { ...item, answer: e.target.value };
+                onUpdate(next, `item-${idx}-answer`);
+              }}
+              onBlur={() => onBlurField(`item-${idx}-answer`)}
+            />
+            {errors[`item-${idx}-answer`] && (
+              <p className="text-xs text-destructive">{errors[`item-${idx}-answer`]}</p>
+            )}
+          </div>
         </div>
       ))}
       <Button
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => onUpdate([...items, { question: "", answer: "" }])}
+        disabled={items.length >= 50}
+        onClick={() => onUpdate([...items, { question: "", answer: "" }], "items_empty")}
       >
         <Plus className="h-3.5 w-3.5" />
         Add FAQ

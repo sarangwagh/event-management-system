@@ -159,6 +159,88 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
             ).status_code
             == 422
         )
+        # Per-section field validations across all 7 section types
+        invalid_sections = [
+            {"id": "about", "type": "about", "title": "About", "enabled": True, "content": {"body": "   "}},
+            {"id": "sched", "type": "schedule", "title": "Schedule", "enabled": True, "content": {"items": []}},
+            {
+                "id": "sched2",
+                "type": "schedule",
+                "title": "Schedule",
+                "enabled": True,
+                "content": {"items": [{"time": "", "title": "Opening"}]},
+            },
+            {
+                "id": "spk",
+                "type": "speakers",
+                "title": "Speakers",
+                "enabled": True,
+                "content": {"items": [{"name": "Ananya", "role": "   "}]},
+            },
+            {
+                "id": "spn",
+                "type": "sponsors",
+                "title": "Sponsors",
+                "enabled": True,
+                "content": {"items": [{"name": "   ", "tier": "Gold"}]},
+            },
+            {
+                "id": "ven",
+                "type": "venue",
+                "title": "Venue",
+                "enabled": True,
+                "content": {"venue_name": "Main Hall", "mode": "hybrid"},
+            },
+            {
+                "id": "ven2",
+                "type": "venue",
+                "title": "Venue",
+                "enabled": True,
+                "content": {"venue_name": "javascript:alert(1)", "mode": "online"},
+            },
+            {"id": "faq1", "type": "faqs", "title": "FAQs", "enabled": True, "content": {"items": []}},
+            {
+                "id": "faq2",
+                "type": "faqs",
+                "title": "FAQs",
+                "enabled": True,
+                "content": {"items": [{"question": "Q?", "answer": ""}]},
+            },
+            {
+                "id": "cnt",
+                "type": "contact",
+                "title": "Contact",
+                "enabled": True,
+                "content": {"organizer": "Org Team", "contact": "abc"},
+            },
+        ]
+        for bad_sec in invalid_sections:
+            assert (
+                client.put(
+                    f"/api/events/{ev_id}/landing-page",
+                    json={"headline": "Summit 2027", "sections": [bad_sec]},
+                    headers=headers,
+                ).status_code
+                == 422
+            )
+
+        valid_all_sections = [
+            {"id": "s-about", "type": "about", "title": "About", "enabled": True, "content": {"body": "Detailed event overview here."}},
+            {"id": "s-sched", "type": "schedule", "title": "Schedule", "enabled": True, "content": {"items": [{"time": "10:00", "title": "Keynote", "description": "Opening"}]}},
+            {"id": "s-spk", "type": "speakers", "title": "Speakers", "enabled": True, "content": {"items": [{"name": "Asha Rao", "role": "Engineer", "bio": "Builds systems"}]}},
+            {"id": "s-spn", "type": "sponsors", "title": "Sponsors", "enabled": True, "content": {"items": [{"name": "CloudCorp", "tier": "Gold"}]}},
+            {"id": "s-ven", "type": "venue", "title": "Venue", "enabled": True, "content": {"venue_name": "Auditorium B", "mode": "offline", "instructions": "Gate 2"}},
+            {"id": "s-faq", "type": "faqs", "title": "FAQs", "enabled": True, "content": {"items": [{"question": "Is it free?", "answer": "Yes, completely free."}]}},
+            {"id": "s-cnt", "type": "contact", "title": "Contact", "enabled": True, "content": {"organizer": "Campus Org", "contact": "org@example.com", "note": "Reach out anytime"}},
+        ]
+        assert (
+            client.put(
+                f"/api/events/{ev_id}/landing-page",
+                json={"headline": "Summit 2027", "sections": valid_all_sections},
+                headers=headers,
+            ).status_code
+            == 200
+        )
 
         # 3. FormBuilder validations: invalid key, duplicate key, empty options
         assert (
