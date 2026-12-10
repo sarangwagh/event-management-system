@@ -152,6 +152,8 @@ def _to_event_summary(event: Event, reg_count: int) -> EventSummaryOut:
         contact_info=event.contact_info,
         banner_url=event.banner_url,
         logo_url=event.logo_url,
+        gallery_urls=list(event.gallery_urls or []),
+        promo_video_url=event.promo_video_url,
         status=event.status,
         registrations_open=event.registrations_open,
         max_capacity=event.max_capacity,
@@ -339,6 +341,8 @@ def create_event(
         contact_info=payload.contact_info.strip(),
         banner_url=payload.banner_url,
         logo_url=payload.logo_url,
+        gallery_urls=payload.gallery_urls,
+        promo_video_url=payload.promo_video_url,
         max_capacity=payload.max_capacity,
         reg_start_at=reg_start,
         reg_end_at=reg_end,
@@ -443,6 +447,9 @@ def update_event(
     event.contact_info = payload.contact_info.strip()
     event.banner_url = payload.banner_url
     event.logo_url = payload.logo_url
+    if payload.gallery_urls is not None:
+        event.gallery_urls = payload.gallery_urls
+    event.promo_video_url = payload.promo_video_url
 
     prev_reg_start = event.reg_start_at
     if payload.max_capacity is not None:

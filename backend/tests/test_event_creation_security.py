@@ -201,6 +201,10 @@ def test_all_event_creation_and_update_field_validations() -> None:
             {"contact_info": "x" * 301},
             {"banner_url": "/uploads/events/../secret.png"},
             {"logo_url": "data:text/html,<script>"},
+            {"gallery_urls": ["javascript:alert(1)"]},
+            {"gallery_urls": [f"/uploads/events/img{i}.png" for i in range(13)]},
+            {"promo_video_url": "javascript:alert(1)"},
+            {"promo_video_url": "not-a-valid-url"},
             {"max_capacity": 0},
             {"max_capacity": 1000001},
             {
@@ -213,10 +217,35 @@ def test_all_event_creation_and_update_field_validations() -> None:
             res = client.post("/api/events", json={**base, **patch}, headers=headers)
             assert res.status_code == 422, f"Expected 422 for {patch}, got {res.status_code}: {res.text}"
 
-        # Create valid event, then verify update blocks moving event_date into past
-        ok = client.post("/api/events", json=base, headers=headers)
+        # Create valid event with multiple gallery images & promotional video link
+        ok = client.post(
+            "/api/events",
+            json={
+                **base,
+                "gallery_urls": ["/uploads/events/g1.png", "/uploads/events/g2.png"],
+                "promo_video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            },
+            headers=headers,
+        )
         assert ok.status_code == 201
-        ev_id = ok.json()["id"]
+        created = ok.json()
+        ev_id = created["id"]
+        assert created["gallery_urls"] == ["/uploads/events/g1.png", "/uploads/events/g2.png"]
+        assert created["promo_video_url"] == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+        # Update event with reordered gallery & new promo video link
+        upd = client.put(
+            f"/api/events/{ev_id}",
+            json={
+                **base,
+                "gallery_urls": ["/uploads/events/g2.png", "/uploads/events/g3.png"],
+                "promo_video_url": "https://vimeo.com/123456789",
+            },
+            headers=headers,
+        )
+        assert upd.status_code == 200
+        assert upd.json()["gallery_urls"] == ["/uploads/events/g2.png", "/uploads/events/g3.png"]
+        assert upd.json()["promo_video_url"] == "https://vimeo.com/123456789"
 
         past_update = client.put(
             f"/api/events/{ev_id}",

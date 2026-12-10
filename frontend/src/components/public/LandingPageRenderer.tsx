@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { resolveMediaUrl } from "@/api/client";
+import { EventMediaShowcase } from "@/components/public/EventMediaShowcase";
 import type { EventSummary } from "@/types/events";
 import type {
   FaqItem,
@@ -632,6 +633,9 @@ export function LandingPageRenderer({
 
   const heroBanner = resolveMediaUrl(theme.hero_banner_url || event.banner_url);
   const brandLogo = resolveMediaUrl(event.logo_url || organizationLogoUrl || null);
+  const hasEventMedia = Boolean(
+    event.promo_video_url || (event.gallery_urls && event.gallery_urls.length > 0)
+  );
   const enabledSections = config.sections.filter((sec) => sec.enabled);
   const dateParts = formatEventDateParts(event.event_date);
 
@@ -722,7 +726,7 @@ export function LandingPageRenderer({
                 <span className="truncate text-sm font-bold text-white">{event.name}</span>
               </div>
 
-              {enabledSections.length > 0 && (
+              {(enabledSections.length > 0 || hasEventMedia) && (
                 <nav className="event-nav-links shrink-0">
                   {enabledSections.slice(0, 5).map((sec) => (
                     <a
@@ -733,6 +737,14 @@ export function LandingPageRenderer({
                       {NAV_LABEL_BY_TYPE[sec.type]}
                     </a>
                   ))}
+                  {hasEventMedia && (
+                    <a
+                      href="#event-media"
+                      className="whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium text-slate-200 transition-colors hover:bg-white/15 hover:text-white"
+                    >
+                      Media
+                    </a>
+                  )}
                   {ticketCategories.length > 0 && (
                     <a
                       href="#event-passes"
@@ -922,6 +934,16 @@ export function LandingPageRenderer({
               )
             )
           )}
+
+          <EventMediaShowcase
+            eventName={event.name}
+            galleryUrls={event.gallery_urls}
+            promoVideoUrl={event.promo_video_url}
+            primaryColor={primaryColor}
+            accentColor={accentColor}
+            isDark={isDark}
+            templateId="spotlight"
+          />
 
           {/* Spotlight Passes Comparison Showcase */}
           {ticketCategories.length > 0 && (
@@ -1291,7 +1313,7 @@ export function LandingPageRenderer({
                 </button>
               </div>
 
-              {enabledSections.length > 0 && (
+              {(enabledSections.length > 0 || hasEventMedia) && (
                 <nav
                   aria-label="Section index"
                   className={`hidden rounded-xl border p-4 md:block ${cardSurface}`}
@@ -1314,6 +1336,19 @@ export function LandingPageRenderer({
                         <span className="truncate">{sec.title}</span>
                       </a>
                     ))}
+                    {hasEventMedia && (
+                      <a
+                        href="#event-media"
+                        className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
+                          isDark ? "hover:bg-slate-800" : "hover:bg-slate-100"
+                        }`}
+                      >
+                        <span className="font-mono text-[11px]" style={{ color: primaryColor }}>
+                          {String(enabledSections.length + 1).padStart(2, "0")}
+                        </span>
+                        <span className="truncate">Media &amp; Video</span>
+                      </a>
+                    )}
                   </div>
                 </nav>
               )}
@@ -1321,7 +1356,7 @@ export function LandingPageRenderer({
 
             {/* Right Main Editorial Content Column */}
             <div className="event-editorial-main space-y-10">
-              {enabledSections.length === 0 ? (
+              {enabledSections.length === 0 && !hasEventMedia ? (
                 <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
                   No sections enabled yet. Enable or add sections in the Event Public Page Builder.
                 </div>
@@ -1351,6 +1386,17 @@ export function LandingPageRenderer({
                   </section>
                 ))
               )}
+
+              <EventMediaShowcase
+                eventName={event.name}
+                galleryUrls={event.gallery_urls}
+                promoVideoUrl={event.promo_video_url}
+                primaryColor={primaryColor}
+                accentColor={accentColor}
+                isDark={isDark}
+                templateId="editorial"
+                editorialStartIndex={enabledSections.length + 1}
+              />
             </div>
           </div>
         </div>
@@ -1414,7 +1460,7 @@ export function LandingPageRenderer({
             </div>
           </div>
 
-          {enabledSections.length > 0 && (
+          {(enabledSections.length > 0 || hasEventMedia) && (
             <nav className="event-nav-links shrink-0">
               {enabledSections.slice(0, 6).map((sec) => (
                 <a
@@ -1429,6 +1475,18 @@ export function LandingPageRenderer({
                   {NAV_LABEL_BY_TYPE[sec.type]}
                 </a>
               ))}
+              {hasEventMedia && (
+                <a
+                  href="#event-media"
+                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                    isDark
+                      ? "text-slate-300 hover:bg-slate-800 hover:text-white"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  }`}
+                >
+                  Media
+                </a>
+              )}
               {ticketCategories.length > 0 && (
                 <a
                   href="#event-passes"
@@ -1680,6 +1738,16 @@ export function LandingPageRenderer({
             )
           )
         )}
+
+        <EventMediaShowcase
+          eventName={event.name}
+          galleryUrls={event.gallery_urls}
+          promoVideoUrl={event.promo_video_url}
+          primaryColor={primaryColor}
+          accentColor={accentColor}
+          isDark={isDark}
+          templateId="classic"
+        />
 
         {/* Passes Showcase Section */}
         {ticketCategories.length > 0 && (

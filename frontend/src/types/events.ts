@@ -17,6 +17,8 @@ export interface EventSummary {
   contact_info: string;
   banner_url: string | null;
   logo_url: string | null;
+  gallery_urls: string[];
+  promo_video_url: string | null;
   status: EventStatus;
   registrations_open: boolean;
   max_capacity: number;
@@ -40,6 +42,8 @@ export interface EventPayload {
   contact_info: string;
   banner_url: string | null;
   logo_url: string | null;
+  gallery_urls?: string[];
+  promo_video_url?: string | null;
   max_capacity?: number;
   reg_start_at?: string;
   reg_end_at?: string;

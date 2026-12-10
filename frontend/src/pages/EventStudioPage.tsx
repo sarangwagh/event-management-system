@@ -1,17 +1,28 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Save, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  ImagePlus,
+  Images,
+  Loader2,
+  Save,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { ApiError, resolveMediaUrl } from "@/api/client";
 import { createEvent, fetchEvent, updateEvent, uploadImage } from "@/api/events";
-import { validateImageFile } from "@/lib/utils";
-import { AppShell } from "@/components/layout/AppShell";
 import { FormBuilder } from "@/components/builder/FormBuilder";
 import { LandingPageBuilder } from "@/components/builder/LandingPageBuilder";
 import { PublishPanel } from "@/components/builder/PublishPanel";
 import { TicketsBuilder } from "@/components/builder/TicketsBuilder";
+import { parsePromoVideoSource } from "@/components/public/EventMediaShowcase";
+import { AppShell } from "@/components/layout/AppShell";
 import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +30,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { validateImageFile } from "@/lib/utils";
 import type { EventSummary } from "@/types/events";
 
 const TIME_RE = /^\d{2}:\d{2}$/;
@@ -96,6 +108,27 @@ function buildEventSchema(
         .trim()
         .min(5, "Contact information must be at least 5 characters")
         .max(300, "Contact info cannot exceed 300 characters"),
+      promo_video_url: z
+        .string()
+        .trim()
+        .max(500, "Video link cannot exceed 500 characters")
+        .optional()
+        .or(z.literal(""))
+        .refine(
+          (val) => {
+            if (!val) return true;
+            try {
+              const parsed = new URL(val);
+              return (
+                (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+                parsed.hostname.includes(".")
+              );
+            } catch {
+              return false;
+            }
+          },
+          "Enter a valid http:// or https:// video link (e.g. YouTube or Vimeo)"
+        ),
     })
     .refine((data) => data.end_time > data.start_time, {
       message: "End time must be after start time",
@@ -141,9 +174,11 @@ export function EventStudioPage() {
   const [loading, setLoading] = useState<boolean>(isEditing);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [galleryUrls, setGalleryUrls] = useState<string[]>([]);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
-  const [uploadingField, setUploadingField] = useState<"banner" | "logo" | null>(null);
+  const [galleryError, setGalleryError] = useState<string | null>(null);
+  const [uploadingField, setUploadingField] = useState<"banner" | "logo" | "gallery" | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
@@ -169,6 +204,8 @@ export function EventStudioPage() {
   });
 
   const selectedMode = watch("mode");
+  const promoVideoVal = watch("promo_video_url");
+  const parsedPromoPreview = parsePromoVideoSource(promoVideoVal);
 
   useEffect(() => {
     const tabParam = searchParams.get("tab") as StudioTab | null;
@@ -181,6 +218,7 @@ export function EventStudioPage() {
     setEventData(ev);
     setBannerUrl(ev.banner_url);
     setLogoUrl(ev.logo_url);
+    setGalleryUrls(ev.gallery_urls ?? []);
     reset({
       name: ev.name,
       category: ev.category,
@@ -192,6 +230,7 @@ export function EventStudioPage() {
       venue: ev.venue,
       organizer_details: ev.organizer_details,
       contact_info: ev.contact_info,
+      promo_video_url: ev.promo_video_url ?? "",
     });
   }
 
@@ -233,6 +272,60 @@ export function EventStudioPage() {
     }
   }
 
+  async function handleGalleryUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const fileList = Array.from(e.target.files ?? []);
+    if (fileList.length === 0) return;
+
+    const remainingSlots = 12 - galleryUrls.length;
+    if (remainingSlots <= 0) {
+      setGalleryError("Maximum of 12 gallery images reached.");
+      e.target.value = "";
+      return;
+    }
+
+    const toProcess = fileList.slice(0, remainingSlots);
+    if (fileList.length > remainingSlots) {
+      setGalleryError(`Only ${remainingSlots} more image(s) allowed (max 12 per event).`);
+    } else {
+      setGalleryError(null);
+    }
+
+    for (const file of toProcess) {
+      const validationErr = validateImageFile(file);
+      if (validationErr) {
+        setGalleryError(validationErr);
+        e.target.value = "";
+        return;
+      }
+    }
+
+    setUploadingField("gallery");
+    try {
+      const uploaded: string[] = [];
+      for (const file of toProcess) {
+        const res = await uploadImage(file, "events");
+        uploaded.push(res.url);
+      }
+      setGalleryUrls((prev) => Array.from(new Set([...prev, ...uploaded])).slice(0, 12));
+    } catch (err) {
+      setGalleryError(err instanceof Error ? err.message : "Gallery image upload failed");
+    } finally {
+      setUploadingField(null);
+      e.target.value = "";
+    }
+  }
+
+  function moveGalleryImage(index: number, dir: -1 | 1) {
+    const target = index + dir;
+    if (target < 0 || target >= galleryUrls.length) return;
+    setGalleryUrls((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  }
+
   function goToTab(tab: StudioTab) {
     setActiveTab(tab);
     if (isEditing) {
@@ -250,6 +343,8 @@ export function EventStudioPage() {
       end_time: `${values.end_time}:00`.slice(0, 8),
       banner_url: bannerUrl,
       logo_url: logoUrl,
+      gallery_urls: galleryUrls,
+      promo_video_url: values.promo_video_url?.trim() || null,
     };
 
     try {
@@ -698,6 +793,128 @@ export function EventStudioPage() {
                     </div>
                   </div>
                   {logoError && <p className="text-xs text-destructive">{logoError}</p>}
+                </div>
+
+                {/* Multiple Event Gallery Images */}
+                <div className="space-y-3 border-t pt-4 sm:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <Label htmlFor="gallery_upload" className="inline-flex items-center gap-1.5">
+                        <Images className="h-4 w-4 text-primary" />
+                        Event Photo Gallery (optional, up to 12 images)
+                      </Label>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Select multiple PNG, JPEG, or WebP photos to showcase on your public event page.
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="font-mono text-xs">
+                      {galleryUrls.length} / 12
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Input
+                      id="gallery_upload"
+                      type="file"
+                      multiple
+                      accept="image/png,image/jpeg,image/webp"
+                      aria-invalid={Boolean(galleryError)}
+                      disabled={uploadingField === "gallery" || galleryUrls.length >= 12}
+                      onChange={handleGalleryUpload}
+                      className="max-w-sm bg-white"
+                    />
+                    {uploadingField === "gallery" && (
+                      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Uploading photos...
+                      </span>
+                    )}
+                  </div>
+                  {galleryError && <p className="text-xs text-destructive">{galleryError}</p>}
+
+                  {galleryUrls.length > 0 && (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6">
+                      {galleryUrls.map((url, idx) => (
+                        <div
+                          key={`${url}-${idx}`}
+                          className="group relative overflow-hidden rounded-lg border bg-white p-1 shadow-2xs"
+                        >
+                          <img
+                            src={resolveMediaUrl(url) ?? ""}
+                            alt={`Event gallery ${idx + 1}`}
+                            className="h-20 w-full rounded object-cover"
+                          />
+                          <div className="mt-1 flex items-center justify-between gap-1 px-0.5">
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => moveGalleryImage(idx, -1)}
+                                title="Move left"
+                                className="rounded p-0.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                              >
+                                <ChevronLeft className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === galleryUrls.length - 1}
+                                onClick={() => moveGalleryImage(idx, 1)}
+                                title="Move right"
+                                className="rounded p-0.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                              >
+                                <ChevronRight className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              title="Remove image"
+                              onClick={() =>
+                                setGalleryUrls((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="rounded p-0.5 text-destructive hover:bg-destructive/10"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Promotional Video Link */}
+                <div className="space-y-1.5 border-t pt-4 sm:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label htmlFor="promo_video_url" className="inline-flex items-center gap-1.5">
+                      <Film className="h-4 w-4 text-primary" />
+                      Promotional Video Link (optional)
+                    </Label>
+                    {parsedPromoPreview && !errors.promo_video_url && (
+                      <Badge variant="secondary" className="text-[11px]">
+                        {parsedPromoPreview.kind === "iframe"
+                          ? `${parsedPromoPreview.provider} Embed Ready`
+                          : parsedPromoPreview.kind === "video"
+                            ? "Direct Video Player Ready"
+                            : "External Video Card Ready"}
+                      </Badge>
+                    )}
+                  </div>
+                  <Input
+                    id="promo_video_url"
+                    type="url"
+                    maxLength={500}
+                    className="bg-white"
+                    aria-invalid={Boolean(errors.promo_video_url)}
+                    placeholder="https://www.youtube.com/watch?v=... or https://vimeo.com/..."
+                    {...register("promo_video_url")}
+                  />
+                  {errors.promo_video_url ? (
+                    <p className="text-xs text-destructive">{errors.promo_video_url.message}</p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Supports YouTube, Vimeo, direct MP4/WebM URLs, or any HTTPS video showcase link.
+                    </p>
+                  )}
                 </div>
               </div>
 

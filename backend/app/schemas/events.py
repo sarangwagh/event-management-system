@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.core.validators import validate_safe_media_url, validate_safe_venue
+from app.core.validators import validate_safe_media_url, validate_safe_venue, validate_safe_video_url
 
 
 def _strip_bounded(value: str, min_len: int, max_len: int, field_name: str) -> str:
@@ -23,6 +23,26 @@ def _normalize_utc(dt: datetime | None) -> datetime | None:
     return dt.astimezone(UTC)
 
 
+def _clean_gallery_urls(values: list[str] | None) -> list[str]:
+    """Validate, deduplicate, and bound event gallery image URLs."""
+    if not values:
+        return []
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw in values:
+        safe = validate_safe_media_url(raw)
+        if not safe:
+            continue
+        if len(safe) > 500:
+            raise ValueError("Each gallery image URL cannot exceed 500 characters.")
+        if safe not in seen:
+            seen.add(safe)
+            cleaned.append(safe)
+    if len(cleaned) > 12:
+        raise ValueError("An event cannot have more than 12 gallery images.")
+    return cleaned
+
+
 class EventCreate(BaseModel):
     """Strict payload to create a new event under the authenticated organization."""
 
@@ -40,6 +60,8 @@ class EventCreate(BaseModel):
     contact_info: str = Field(min_length=5, max_length=300)
     banner_url: str | None = Field(default=None, max_length=500)
     logo_url: str | None = Field(default=None, max_length=500)
+    gallery_urls: list[str] = Field(default_factory=list, max_length=12)
+    promo_video_url: str | None = Field(default=None, max_length=500)
     max_capacity: int = Field(default=100, ge=1, le=1000000)
     reg_start_at: datetime | None = None
     reg_end_at: datetime | None = None
@@ -48,6 +70,16 @@ class EventCreate(BaseModel):
     @classmethod
     def check_media_url(cls, value: str | None) -> str | None:
         return validate_safe_media_url(value)
+
+    @field_validator("gallery_urls")
+    @classmethod
+    def check_gallery_urls(cls, values: list[str]) -> list[str]:
+        return _clean_gallery_urls(values)
+
+    @field_validator("promo_video_url")
+    @classmethod
+    def check_promo_video_url(cls, value: str | None) -> str | None:
+        return validate_safe_video_url(value)
 
     @model_validator(mode="after")
     def validate_all_fields(self) -> "EventCreate":
@@ -92,6 +124,8 @@ class EventUpdate(BaseModel):
     contact_info: str = Field(min_length=5, max_length=300)
     banner_url: str | None = Field(default=None, max_length=500)
     logo_url: str | None = Field(default=None, max_length=500)
+    gallery_urls: list[str] | None = Field(default=None, max_length=12)
+    promo_video_url: str | None = Field(default=None, max_length=500)
     max_capacity: int | None = Field(default=None, ge=1, le=1000000)
     reg_start_at: datetime | None = None
     reg_end_at: datetime | None = None
@@ -100,6 +134,18 @@ class EventUpdate(BaseModel):
     @classmethod
     def check_media_url(cls, value: str | None) -> str | None:
         return validate_safe_media_url(value)
+
+    @field_validator("gallery_urls")
+    @classmethod
+    def check_gallery_urls(cls, values: list[str] | None) -> list[str] | None:
+        if values is None:
+            return None
+        return _clean_gallery_urls(values)
+
+    @field_validator("promo_video_url")
+    @classmethod
+    def check_promo_video_url(cls, value: str | None) -> str | None:
+        return validate_safe_video_url(value)
 
     @model_validator(mode="after")
     def validate_all_fields(self) -> "EventUpdate":
@@ -154,6 +200,8 @@ class EventSummaryOut(BaseModel):
     contact_info: str
     banner_url: str | None = None
     logo_url: str | None = None
+    gallery_urls: list[str] = Field(default_factory=list)
+    promo_video_url: str | None = None
     status: str
     registrations_open: bool
     max_capacity: int
