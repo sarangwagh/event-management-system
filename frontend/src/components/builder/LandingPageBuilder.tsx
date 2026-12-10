@@ -202,7 +202,7 @@ export const LandingPageBuilder = forwardRef<
         setPreviewFields(fields);
         setPreviewTickets(tickets.categories);
       })
-      .catch(() => {});
+      .catch(() => { });
 
     return () => {
       document.body.style.overflow = prevOverflow;
@@ -324,7 +324,7 @@ export const LandingPageBuilder = forwardRef<
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 shadow-sm">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">No-Code Landing Page Builder</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Customize Your Event Page</h2>
           <p className="text-xs text-muted-foreground sm:text-sm">
             Customize headings, highlights, colors, fonts, images, and reorder sections.
           </p>
@@ -730,11 +730,10 @@ export const LandingPageBuilder = forwardRef<
                 <button
                   type="button"
                   onClick={() => setPreviewDevice("desktop")}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                    previewDevice === "desktop"
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${previewDevice === "desktop"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   <Monitor className="h-3.5 w-3.5" />
                   Desktop
@@ -742,11 +741,10 @@ export const LandingPageBuilder = forwardRef<
                 <button
                   type="button"
                   onClick={() => setPreviewDevice("tablet")}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                    previewDevice === "tablet"
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${previewDevice === "tablet"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   <Tablet className="h-3.5 w-3.5" />
                   Tablet
@@ -754,11 +752,10 @@ export const LandingPageBuilder = forwardRef<
                 <button
                   type="button"
                   onClick={() => setPreviewDevice("mobile")}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                    previewDevice === "mobile"
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${previewDevice === "mobile"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   <Smartphone className="h-3.5 w-3.5" />
                   Mobile
@@ -779,13 +776,12 @@ export const LandingPageBuilder = forwardRef<
 
             <div className="flex-1 overflow-y-auto bg-slate-200/85 p-0 md:p-6">
               <div
-                className={`mx-auto min-h-full overflow-hidden bg-white shadow-2xl transition-all ${
-                  previewDevice === "mobile"
-                    ? "max-w-[390px] rounded-2xl border"
-                    : previewDevice === "tablet"
+                className={`mx-auto min-h-full overflow-hidden bg-white shadow-2xl transition-all ${previewDevice === "mobile"
+                  ? "max-w-[390px] rounded-2xl border"
+                  : previewDevice === "tablet"
                     ? "max-w-[768px] rounded-2xl border"
                     : "w-full md:rounded-xl md:border"
-                }`}
+                  }`}
               >
                 <LandingPageRenderer
                   event={event}
@@ -793,11 +789,10 @@ export const LandingPageBuilder = forwardRef<
                   organizationName={organization?.name}
                   registrationSlot={
                     <div
-                      className={`rounded-2xl border p-5 shadow-md ${
-                        config.theme_config.appearance === "dark"
-                          ? "border-slate-800 bg-slate-900 text-slate-100"
-                          : "bg-white text-slate-900"
-                      }`}
+                      className={`rounded-2xl border p-5 shadow-md ${config.theme_config.appearance === "dark"
+                        ? "border-slate-800 bg-slate-900 text-slate-100"
+                        : "bg-white text-slate-900"
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
