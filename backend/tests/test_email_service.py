@@ -36,7 +36,6 @@ def test_send_confirmation_email_renders_custom_branding_and_escapes_html(
             mode="in_person",
             ticket_category_name="VIP Pass",
             registration_code="EVT-9921AB",
-            confirmation_url="http://localhost:5173/event/techfest/confirmation/EVT-9921AB",
             organization_name="Campus Builders\r\nOrg",
             primary_color="#e11d48",
             accent_color="not-a-hex;color:red",
@@ -65,6 +64,19 @@ def test_send_confirmation_email_renders_custom_branding_and_escapes_html(
     html_content = html_part.get_content()
     text_content = text_part.get_content()
 
+    # Inline Ticket QR image attached cleanly via Content-ID for email clients
+    related_parts = list(msg.walk())
+    png_parts = [p for p in related_parts if p.get_content_type() == "image/png"]
+    assert len(png_parts) == 1
+    assert png_parts[0].get("Content-ID") == "<ticket-qr-evt-9921ab@eventcraft>"
+    assert png_parts[0].get_payload(decode=True).startswith(b"\x89PNG\r\n\x1a\n")
+    assert 'src="cid:ticket-qr-evt-9921ab@eventcraft"' in html_content
+
+    # No confirmation page links anywhere in email HTML or text
+    assert "/confirmation/" not in html_content
+    assert "/confirmation/" not in text_content
+    assert "<a " not in html_content
+
     # Custom colors & fallback hex validation
     assert "#e11d48" in html_content
     assert "not-a-hex" not in html_content
@@ -78,7 +90,6 @@ def test_send_confirmation_email_renders_custom_branding_and_escapes_html(
     assert "VIP Pass" in html_content
     assert "Thu, Jul 15, 2027" in html_content
     assert "desk@campusbuilders.org" in html_content
-    assert "http://localhost:5173/event/techfest/confirmation/EVT-9921AB" in html_content
 
     assert "Free Pass" in text_content
     assert "Thu, Jul 15, 2027" in text_content

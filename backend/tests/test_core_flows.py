@@ -207,6 +207,9 @@ def test_core_end_to_end_and_isolation() -> None:
         assert reg1.status_code == 201
         code1 = reg1.json()["registration_code"]
 
+        # Public receipt endpoint must stay closed so participant details are never exposed via URL
+        assert client.get(f"/api/public/events/{slug}/registrations/{code1}").status_code == 404
+
         # General sold out
         assert (
             client.post(

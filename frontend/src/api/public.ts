@@ -18,14 +18,3 @@ export function submitPublicRegistration(
     }
   );
 }
-
-export function fetchRegistrationConfirmation(
-  slug: string,
-  registrationCode: string
-): Promise<RegistrationConfirmation> {
-  return apiRequest<RegistrationConfirmation>(
-    `/api/public/events/${encodeURIComponent(slug)}/registrations/${encodeURIComponent(
-      registrationCode
-    )}`
-  );
-}

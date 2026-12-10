@@ -2,10 +2,12 @@ from datetime import date
 from email.message import EmailMessage
 from email.utils import formataddr
 import html
+import io
 import logging
 import re
 
 import aiosmtplib
+import segno
 
 from app.core.config import settings
 
@@ -36,6 +38,20 @@ def _format_display_date(raw_date: str) -> str:
         return raw_date
 
 
+def _generate_ticket_qr_png(registration_code: str) -> bytes:
+    """Render a compact, scannable PNG QR code encoding only the ticket registration code."""
+    buffer = io.BytesIO()
+    segno.make(registration_code, error="m").save(
+        buffer,
+        kind="png",
+        scale=6,
+        border=2,
+        dark="#0f172a",
+        light="#ffffff",
+    )
+    return buffer.getvalue()
+
+
 def _build_confirmation_html(
     *,
     participant_name: str,
@@ -46,13 +62,13 @@ def _build_confirmation_html(
     mode: str,
     ticket_category_name: str,
     registration_code: str,
-    confirmation_url: str,
+    qr_cid: str,
     organization_name: str,
     primary_color: str,
     accent_color: str,
     contact_info: str | None,
 ) -> str:
-    """Render an inline-styled, event-branded HTML ticket confirmation email."""
+    """Render an inline-styled, event-branded HTML ticket confirmation email with embedded QR."""
     e_name = html.escape(participant_name, quote=True)
     e_event = html.escape(event_name, quote=True)
     e_date = html.escape(display_date, quote=True)
@@ -61,7 +77,7 @@ def _build_confirmation_html(
     e_mode = html.escape(mode.replace("_", " ").title(), quote=True)
     e_tier = html.escape(ticket_category_name, quote=True)
     e_code = html.escape(registration_code, quote=True)
-    e_url = html.escape(confirmation_url, quote=True)
+    e_cid = html.escape(qr_cid, quote=True)
     e_org = html.escape(organization_name, quote=True)
     e_contact = html.escape(contact_info.strip(), quote=True) if contact_info and contact_info.strip() else ""
 
@@ -121,43 +137,45 @@ def _build_confirmation_html(
                   Hi {e_name}, you&apos;re going!
                 </p>
                 <p style="margin: 0 0 22px 0; font-size: 14px; line-height: 1.6; color: #475569;">
-                  Your free seat is reserved and ready. Keep this pass handy for check-in, or open your digital confirmation page anytime.
+                  Your free seat is reserved and ready. Present the Ticket QR or registration code below at check-in.
                 </p>
 
-                <!-- Digital Ticket Stub -->
+                <!-- Digital Ticket Stub + Compact Check-In QR -->
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-left: 5px solid {primary_color}; border-radius: 12px; margin-bottom: 24px;">
                   <tr>
                     <td style="padding: 18px 20px;">
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                         <tr>
-                          <td style="vertical-align: top;">
-                            <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b;">
+                          <td style="vertical-align: middle; padding-right: 16px;">
+                            <span style="display: inline-block; background-color: {primary_color}; color: #ffffff; border-radius: 999px; padding: 4px 11px; font-size: 11px; font-weight: 700;">
+                              {e_tier} &bull; Free Pass
+                            </span>
+                            <div style="margin-top: 12px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b;">
                               Registration Code
                             </div>
-                            <div style="margin-top: 4px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 20px; font-weight: 800; letter-spacing: 0.04em; color: #0f172a;">
+                            <div style="margin-top: 3px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 19px; font-weight: 800; letter-spacing: 0.04em; color: #0f172a;">
                               {e_code}
                             </div>
+                            <div style="margin-top: 10px; font-size: 12px; color: #475569;">
+                              Attendee: <strong style="color: #0f172a;">{e_name}</strong>
+                            </div>
                           </td>
-                          <td align="right" style="vertical-align: top;">
-                            <span style="display: inline-block; background-color: {primary_color}; color: #ffffff; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700;">
-                              {e_tier}
-                            </span>
-                            <div style="margin-top: 6px; font-size: 11px; font-weight: 600; color: #059669;">
-                              Confirmed &bull; Free Pass
+                          <td align="right" style="vertical-align: middle; width: 112px;">
+                            <div style="display: inline-block; background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 6px; text-align: center;">
+                              <img src="cid:{e_cid}" width="92" height="92" alt="Ticket QR {e_code}" style="display: block; width: 92px; height: 92px; border: 0;" />
+                              <div style="margin-top: 4px; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b;">
+                                Ticket QR
+                              </div>
                             </div>
                           </td>
                         </tr>
                       </table>
-                      <div style="margin: 14px 0 12px 0; border-top: 1px dashed #cbd5e1;"></div>
-                      <div style="font-size: 12px; color: #475569;">
-                        Attendee: <strong style="color: #0f172a;">{e_name}</strong>
-                      </div>
                     </td>
                   </tr>
                 </table>
 
                 <!-- Event Schedule & Venue -->
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px; margin-bottom: 26px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px;">
                   <tr>
                     <td style="padding: 0;">
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
@@ -177,21 +195,6 @@ def _build_confirmation_html(
                     </td>
                   </tr>
                 </table>
-
-                <!-- Primary CTA -->
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                  <tr>
-                    <td align="center">
-                      <a href="{e_url}" style="display: inline-block; background-color: {primary_color}; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 700; padding: 14px 28px; border-radius: 10px;">
-                        View Digital Pass &amp; Receipt &rarr;
-                      </a>
-                    </td>
-                  </tr>
-                </table>
-                <p style="margin: 16px 0 0 0; font-size: 12px; line-height: 1.5; color: #64748b; text-align: center; word-break: break-all;">
-                  If the button does not work, copy this link:<br />
-                  <a href="{e_url}" style="color: {primary_color}; text-decoration: underline;">{e_url}</a>
-                </p>
               </td>
             </tr>
 
@@ -223,13 +226,12 @@ async def send_registration_confirmation_email(
     mode: str,
     ticket_category_name: str,
     registration_code: str,
-    confirmation_url: str,
     organization_name: str = "Event Organizer",
     primary_color: str = "#2563eb",
     accent_color: str = "#4f46e5",
     contact_info: str | None = None,
 ) -> None:
-    """Send branded registration confirmation via SMTP, or log cleanly when unconfigured."""
+    """Send branded registration confirmation with an inline Ticket QR via SMTP."""
     safe_org = _safe_header_text(organization_name, "Event Organizer")
     safe_event = _safe_header_text(event_name, "Your Event")
     safe_code = _safe_header_text(registration_code, "")
@@ -251,7 +253,7 @@ async def send_registration_confirmation_email(
     ]
     if contact_info and contact_info.strip():
         plain_lines.append(f"Organizer Contact: {contact_info.strip()}")
-    plain_lines.extend(["", f"View your digital pass: {confirmation_url}"])
+    plain_lines.extend(["", "Present your Ticket QR or Registration ID at event check-in."])
     plain_body = "\n".join(plain_lines) + "\n"
 
     if not settings.SMTP_HOST:
@@ -269,6 +271,9 @@ async def send_registration_confirmation_email(
             settings.EMAIL_FROM,
         )
 
+    qr_cid = f"ticket-qr-{re.sub(r'[^a-zA-Z0-9_-]', '', registration_code).lower() or 'pass'}@eventcraft"
+    qr_png_bytes = _generate_ticket_qr_png(registration_code)
+
     msg = EmailMessage()
     msg["From"] = formataddr((safe_org, settings.EMAIL_FROM))
     msg["To"] = to_email
@@ -284,13 +289,22 @@ async def send_registration_confirmation_email(
             mode=mode,
             ticket_category_name=ticket_category_name,
             registration_code=registration_code,
-            confirmation_url=confirmation_url,
+            qr_cid=qr_cid,
             organization_name=safe_org,
             primary_color=safe_primary,
             accent_color=safe_accent,
             contact_info=contact_info,
         ),
         subtype="html",
+    )
+    html_part = msg.get_payload()[1]
+    html_part.add_related(
+        qr_png_bytes,
+        maintype="image",
+        subtype="png",
+        cid=f"<{qr_cid}>",
+        filename=f"{safe_code or 'ticket'}-qr.png",
+        disposition="inline",
     )
 
     try:

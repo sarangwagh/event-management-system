@@ -32,10 +32,9 @@ function formatModeLabel(mode: string): string {
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-/** Canonical verification URL encoded inside the ticket QR code. */
-export function buildTicketQrUrl(confirmation: RegistrationConfirmation): string {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  return `${origin}/event/${confirmation.event_slug}/confirmation/${confirmation.registration_code}`;
+/** Compact check-in identifier encoded inside the ticket QR code (no confidential PII or public receipt URL). */
+export function buildTicketQrValue(confirmation: RegistrationConfirmation): string {
+  return confirmation.registration_code;
 }
 
 /** Generate a crisp high-contrast PNG data URL for the confirmation QR code. */
@@ -65,8 +64,8 @@ export async function downloadTicketQrPdf({
   primaryColor,
   accentColor,
 }: DownloadTicketPdfParams): Promise<void> {
-  const verificationUrl = buildTicketQrUrl(confirmation);
-  const qrDataUrl = await generateTicketQrDataUrl(verificationUrl);
+  const qrValue = buildTicketQrValue(confirmation);
+  const qrDataUrl = await generateTicketQrDataUrl(qrValue);
 
   const primaryRgb = parseHexToRgb(primaryColor ?? confirmation.primary_color, [16, 185, 129]);
   const accentRgb = parseHexToRgb(accentColor ?? confirmation.accent_color, [15, 118, 110]);
@@ -229,7 +228,7 @@ export async function downloadTicketQrPdf({
   doc.setTextColor(100, 116, 139);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
-  doc.text("Scan QR for digital verification", stubCenterX, qrY + qrSize + 15, {
+  doc.text("Present QR or Ticket ID at check-in", stubCenterX, qrY + qrSize + 15, {
     align: "center",
   });
 
@@ -284,11 +283,15 @@ export async function downloadTicketQrPdf({
     sectionTop = rowTopStart + summaryBoxHeight + 10;
   }
 
-  // Footer note
+  // Footer note (no reusable public URL to protect participant privacy)
   doc.setTextColor(100, 116, 139);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  doc.text(`Online Receipt: ${verificationUrl}`, cardX, Math.min(sectionTop, 282));
+  doc.text(
+    `Pass ID: ${confirmation.registration_code}  •  Hosted by ${hostName}`,
+    cardX,
+    Math.min(sectionTop, 282)
+  );
 
   const safeSlug = confirmation.event_slug.replace(/[^a-zA-Z0-9_-]+/g, "-");
   const safeCode = confirmation.registration_code.replace(/[^a-zA-Z0-9_-]+/g, "-");

@@ -2,7 +2,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.database import get_db
 from app.models.event import Event
 from app.models.form_field import FormField
@@ -107,9 +106,6 @@ def register_for_event(
         raw_responses=payload.responses,
     )
 
-    confirmation_url = (
-        f"{settings.FRONTEND_URL.rstrip('/')}/event/{event.slug}/confirmation/{registration.registration_code}"
-    )
     org = db.get(Organization, event.organization_id)
     landing = db.scalar(select(LandingPage).where(LandingPage.event_id == event.id))
     theme = (landing.theme_config if landing else {}) or {}
@@ -126,60 +122,11 @@ def register_for_event(
             mode=event.mode,
             ticket_category_name=category.name,
             registration_code=registration.registration_code,
-            confirmation_url=confirmation_url,
             organization_name=org.name if org else "Event Organizer",
             primary_color=str(theme.get("primary_color") or "#2563eb"),
             accent_color=str(theme.get("accent_color") or "#4f46e5"),
             contact_info=event.contact_info,
         )
-
-    return RegistrationConfirmationOut(
-        registration_code=registration.registration_code,
-        event_name=event.name,
-        event_slug=event.slug,
-        organization_name=org.name if org else None,
-        primary_color=str(theme.get("primary_color")) if theme.get("primary_color") else None,
-        accent_color=str(theme.get("accent_color")) if theme.get("accent_color") else None,
-        event_date=event.event_date,
-        start_time=event.start_time.strftime("%H:%M"),
-        end_time=event.end_time.strftime("%H:%M"),
-        venue=event.venue,
-        mode=event.mode,
-        ticket_category_name=category.name,
-        participant_name=registration.participant_name,
-        participant_email=registration.participant_email,
-        form_responses=registration.form_responses,
-        created_at=registration.created_at,
-    )
-
-
-@router.get(
-    "/{slug}/registrations/{registration_code}",
-    response_model=RegistrationConfirmationOut,
-)
-def get_registration_confirmation(
-    slug: str,
-    registration_code: str,
-    db: Session = Depends(get_db),
-) -> RegistrationConfirmationOut:
-    """Retrieve a participant's confirmation receipt by event slug and registration ID."""
-    row = db.execute(
-        select(Registration, Event, TicketCategory)
-        .join(Event, Registration.event_id == Event.id)
-        .join(TicketCategory, Registration.ticket_category_id == TicketCategory.id)
-        .where(Event.slug == slug, Registration.registration_code == registration_code)
-    ).first()
-
-    if not row:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Registration receipt not found.",
-        )
-
-    registration, event, category = row
-    org = db.get(Organization, event.organization_id)
-    landing = db.scalar(select(LandingPage).where(LandingPage.event_id == event.id))
-    theme = (landing.theme_config if landing else {}) or {}
 
     return RegistrationConfirmationOut(
         registration_code=registration.registration_code,

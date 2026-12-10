@@ -8,21 +8,20 @@ import {
   Download,
   Globe,
   Loader2,
+  Lock,
   Mail,
   MapPin,
   PartyPopper,
   QrCode,
-  Share2,
   Sparkles,
   Ticket,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { fetchRegistrationConfirmation } from "@/api/public";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
-  buildTicketQrUrl,
+  buildTicketQrValue,
   downloadTicketQrPdf,
   generateTicketQrDataUrl,
 } from "@/lib/ticketPdf";
@@ -63,38 +62,37 @@ const CONFETTI_PIECES = [
 ];
 
 export function RegistrationConfirmationPage() {
-  const { slug, registrationCode } = useParams();
+  const { slug } = useParams();
   const location = useLocation();
   const routeState = location.state as {
     confirmation?: RegistrationConfirmation;
     theme?: Partial<ThemeConfig>;
     organizationName?: string;
   } | null;
-  const initialState = routeState?.confirmation;
 
-  const [confirmation, setConfirmation] = useState<RegistrationConfirmation | null>(
-    initialState ?? null
+  // One-time confirmation state held only in memory for the current post-registration view.
+  const [confirmation] = useState<RegistrationConfirmation | null>(
+    () => routeState?.confirmation ?? null
   );
-  const [loading, setLoading] = useState<boolean>(!initialState);
-  const [error, setError] = useState<string | null>(null);
+  const [themeState] = useState<Partial<ThemeConfig> | undefined>(() => routeState?.theme);
+  const [orgNameState] = useState<string | undefined>(() => routeState?.organizationName);
   const [copiedCode, setCopiedCode] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
+  // Immediately scrub history.state so page refresh, Back button, or copied URLs cannot re-expose PII.
   useEffect(() => {
-    if (initialState || !slug || !registrationCode) return;
-    setLoading(true);
-    fetchRegistrationConfirmation(slug, registrationCode)
-      .then((res) => setConfirmation(res))
-      .catch((err) => setError(err instanceof Error ? err.message : "Receipt not found"))
-      .finally(() => setLoading(false));
-  }, [initialState, slug, registrationCode]);
+    if (!routeState?.confirmation) return;
+    const timer = window.setTimeout(() => {
+      window.history.replaceState(null, "", window.location.pathname);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [routeState?.confirmation]);
 
   useEffect(() => {
     if (!confirmation) return;
     let active = true;
-    generateTicketQrDataUrl(buildTicketQrUrl(confirmation))
+    generateTicketQrDataUrl(buildTicketQrValue(confirmation))
       .then((url) => {
         if (active) setQrDataUrl(url);
       })
@@ -115,57 +113,50 @@ export function RegistrationConfirmationPage() {
     }
   }
 
-  async function handleCopyReceiptLink() {
-    const ok = await copyToClipboard(window.location.href);
-    if (ok) {
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2000);
-    }
-  }
-
   async function handleDownloadTicketPdf() {
     if (!confirmation || downloadingPdf) return;
     setDownloadingPdf(true);
     try {
       await downloadTicketQrPdf({
         confirmation,
-        organizationName: routeState?.organizationName ?? confirmation.organization_name,
-        primaryColor: routeState?.theme?.primary_color ?? confirmation.primary_color,
-        accentColor: routeState?.theme?.accent_color ?? confirmation.accent_color,
+        organizationName: orgNameState ?? confirmation.organization_name,
+        primaryColor: themeState?.primary_color ?? confirmation.primary_color,
+        accentColor: themeState?.accent_color ?? confirmation.accent_color,
       });
     } finally {
       setDownloadingPdf(false);
     }
   }
 
-  if (loading) {
+  if (!confirmation) {
     return (
-      <div className="flex min-h-screen items-center justify-center gap-2 bg-slate-50 text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin" />
-        <span>Loading confirmation...</span>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-center">
+        <Card className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+            <Lock className="h-6 w-6" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-900">Confirmation Page Expired</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            For participant privacy, registration details are only shown once immediately after
+            registration. Please check your confirmation email for your Ticket QR and registration
+            code.
+          </p>
+          {slug && (
+            <Link to={`/event/${slug}`} className="inline-block pt-1">
+              <Button variant="outline">
+                <ArrowLeft className="h-4 w-4" />
+                Return to Event Page
+              </Button>
+            </Link>
+          )}
+        </Card>
       </div>
     );
   }
 
-  if (error || !confirmation) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 px-4 text-center">
-        <h1 className="text-2xl font-bold text-slate-900">Confirmation Not Found</h1>
-        <p className="text-sm text-muted-foreground">{error}</p>
-        {slug && (
-          <Link to={`/event/${slug}`}>
-            <Button variant="outline">Return to Event Page</Button>
-          </Link>
-        )}
-      </div>
-    );
-  }
-
-  const primaryColor =
-    routeState?.theme?.primary_color || confirmation.primary_color || "#10b981";
-  const accentColor =
-    routeState?.theme?.accent_color || confirmation.accent_color || "#0f766e";
-  const hostName = routeState?.organizationName || confirmation.organization_name;
+  const primaryColor = themeState?.primary_color || confirmation.primary_color || "#10b981";
+  const accentColor = themeState?.accent_color || confirmation.accent_color || "#0f766e";
+  const hostName = orgNameState || confirmation.organization_name;
   const dateParts = formatConfirmationDate(confirmation.event_date);
   const isOnline = confirmation.mode.toLowerCase() === "online";
 
@@ -326,10 +317,10 @@ export function RegistrationConfirmationPage() {
                   <Mail className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-semibold">Confirmation email queued!</p>
+                  <p className="font-semibold">Confirmation email with Ticket QR queued!</p>
                   <p className="break-all text-xs text-emerald-800 sm:text-sm">
-                    Check <strong>{confirmation.participant_email}</strong> for your pass summary
-                    and receipt link.
+                    Check <strong>{confirmation.participant_email}</strong> for your Ticket QR and
+                    pass details. Save or download your ticket below before leaving this page.
                   </p>
                 </div>
               </div>
@@ -369,24 +360,6 @@ export function RegistrationConfirmationPage() {
               </Link>
 
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleCopyReceiptLink}
-                  className="flex-1 sm:flex-initial"
-                >
-                  {copiedLink ? (
-                    <>
-                      <Check className="h-4 w-4 text-emerald-600" />
-                      Link Copied
-                    </>
-                  ) : (
-                    <>
-                      <Share2 className="h-4 w-4" />
-                      Copy Receipt Link
-                    </>
-                  )}
-                </Button>
                 <Button
                   type="button"
                   onClick={handleDownloadTicketPdf}
