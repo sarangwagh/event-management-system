@@ -54,7 +54,9 @@ function EventCard({ event }: { event: EventSummary }) {
         )}
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-base font-semibold text-slate-900">{event.name}</h3>
+            <h3 className="line-clamp-2 text-base font-semibold text-slate-900 sm:truncate">
+              {event.name}
+            </h3>
             {statusBadge(event)}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -140,8 +142,8 @@ export function DashboardPage() {
               "Overview of your events, landing pages, and participant registrations."}
           </p>
         </div>
-        <Link to="/events/new">
-          <Button>
+        <Link to="/events/new" className="w-full sm:w-auto">
+          <Button className="w-full sm:w-auto">
             <CalendarPlus className="h-4 w-4" />
             Create New Event
           </Button>
@@ -198,11 +200,11 @@ export function DashboardPage() {
           <div className="mt-8 grid gap-6 lg:grid-cols-3">
             <div className="space-y-4 lg:col-span-2">
               <div className="flex items-center justify-between">
-                <div className="inline-flex rounded-lg border bg-white p-1">
+                <div className="flex w-full rounded-lg border bg-white p-1 sm:inline-flex sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setActiveTab("upcoming")}
-                    className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                    className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial sm:text-sm ${
                       activeTab === "upcoming"
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground"
@@ -213,7 +215,7 @@ export function DashboardPage() {
                   <button
                     type="button"
                     onClick={() => setActiveTab("past")}
-                    className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                    className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial sm:text-sm ${
                       activeTab === "past"
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground"

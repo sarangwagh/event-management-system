@@ -182,14 +182,14 @@ function renderSectionBody(
         className={`rounded-2xl border p-6 sm:p-8 ${cardSurface}`}
         style={{ borderTopWidth: "3px", borderTopColor: accentColor }}
       >
-        <div className={`grid gap-6 ${imgUrl ? "md:grid-cols-12 md:items-center" : ""}`}>
-          <div className={imgUrl ? "md:col-span-7" : ""}>
+        <div className={imgUrl ? "event-about-grid" : ""}>
+          <div className={imgUrl ? "event-about-text" : ""}>
             <p className={`whitespace-pre-line text-sm leading-7 sm:text-base ${mutedText}`}>
               {body || "Details about this event will appear here."}
             </p>
           </div>
           {imgUrl && (
-            <div className="md:col-span-5">
+            <div className="event-about-media">
               <img
                 src={imgUrl}
                 alt={section.title}
@@ -550,7 +550,7 @@ export function LandingPageRenderer({
           <button
             type="button"
             onClick={onRegisterClick}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:opacity-95 sm:text-sm"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:opacity-95 sm:px-4 sm:py-2 sm:text-sm"
             style={{ backgroundColor: primaryColor }}
           >
             {registerLabel}
@@ -855,7 +855,7 @@ export function LandingPageRenderer({
             background: `linear-gradient(135deg, ${primaryColor} 0%, ${accentColor} 100%)`,
           }}
         >
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
+          <div className="event-cta-row">
             <div className="max-w-xl">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider backdrop-blur-sm">
                 <Calendar className="h-3.5 w-3.5" />

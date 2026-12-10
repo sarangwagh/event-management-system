@@ -314,14 +314,14 @@ export function EventStudioPage() {
         </div>
       </div>
 
-      <div className="mb-6 flex flex-wrap gap-2 border-b pb-3">
+      <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto border-b pb-3 sm:flex-wrap">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             disabled={!tab.enabled}
             onClick={() => goToTab(tab.id)}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               activeTab === tab.id
                 ? "bg-primary text-primary-foreground"
                 : tab.enabled
@@ -370,7 +370,7 @@ export function EventStudioPage() {
                 Provide core information, schedule, venue, organizer details, and event visuals.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {isEditing ? (
                 <>
                   <Button

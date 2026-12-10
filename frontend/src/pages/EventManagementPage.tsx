@@ -502,53 +502,95 @@ export function EventManagementPage() {
                   No participants match your current filters.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-xl border">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b bg-slate-50 text-xs uppercase text-muted-foreground">
-                      <tr>
-                        <th className="px-4 py-3">Reg ID</th>
-                        <th className="px-4 py-3">Participant</th>
-                        <th className="px-4 py-3">Phone</th>
-                        <th className="px-4 py-3">Ticket</th>
-                        <th className="px-4 py-3">Registered On</th>
-                        <th className="px-4 py-3 text-right">Details</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y bg-white">
-                      {data.participants.map((p) => (
-                        <tr key={p.id} className="hover:bg-slate-50/70">
-                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
-                            {p.registration_code}
-                          </td>
-                          <td className="px-4 py-3">
-                            <p className="font-medium text-slate-900">{p.participant_name}</p>
-                            <p className="text-xs text-muted-foreground">{p.participant_email}</p>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-slate-700">
-                            {p.participant_phone || "—"}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3">
-                            <Badge variant="secondary">{p.ticket_category_name}</Badge>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                <>
+                  {/* Mobile Card List */}
+                  <div className="space-y-3 md:hidden">
+                    {data.participants.map((p) => (
+                      <div key={p.id} className="space-y-2.5 rounded-xl border bg-white p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-slate-900">
+                              {p.participant_name}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {p.participant_email}
+                            </p>
+                          </div>
+                          <Badge variant="secondary" className="shrink-0">
+                            {p.ticket_category_name}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                          <span className="font-mono">{p.registration_code}</span>
+                          <span>{p.participant_phone || "No phone"}</span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 border-t pt-2.5">
+                          <span className="text-[11px] text-muted-foreground">
                             {new Date(p.created_at).toLocaleString()}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setSelectedParticipant(p)}
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              View
-                            </Button>
-                          </td>
+                          </span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setSelectedParticipant(p)}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            View
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Tablet & Desktop Table */}
+                  <div className="hidden overflow-x-auto rounded-xl border md:block">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b bg-slate-50 text-xs uppercase text-muted-foreground">
+                        <tr>
+                          <th className="px-4 py-3">Reg ID</th>
+                          <th className="px-4 py-3">Participant</th>
+                          <th className="px-4 py-3">Phone</th>
+                          <th className="px-4 py-3">Ticket</th>
+                          <th className="px-4 py-3">Registered On</th>
+                          <th className="px-4 py-3 text-right">Details</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y bg-white">
+                        {data.participants.map((p) => (
+                          <tr key={p.id} className="hover:bg-slate-50/70">
+                            <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
+                              {p.registration_code}
+                            </td>
+                            <td className="px-4 py-3">
+                              <p className="font-medium text-slate-900">{p.participant_name}</p>
+                              <p className="text-xs text-muted-foreground">{p.participant_email}</p>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-slate-700">
+                              {p.participant_phone || "—"}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <Badge variant="secondary">{p.ticket_category_name}</Badge>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                              {new Date(p.created_at).toLocaleString()}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setSelectedParticipant(p)}
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                View
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
@@ -557,8 +599,12 @@ export function EventManagementPage() {
 
       {/* Full Participant Details Modal */}
       {selectedParticipant && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <Card className="max-h-[85vh] w-full max-w-lg overflow-y-auto">
+        <div
+          className="no-scrollbar fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
+          onClick={() => setSelectedParticipant(null)}
+        >
+          <div className="flex min-h-full items-center justify-center">
+            <Card className="w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
             <CardHeader className="flex flex-row items-start justify-between gap-3">
               <div>
                 <CardTitle>{selectedParticipant.participant_name}</CardTitle>
@@ -591,6 +637,7 @@ export function EventManagementPage() {
               </dl>
             </CardContent>
           </Card>
+          </div>
         </div>
       )}
 

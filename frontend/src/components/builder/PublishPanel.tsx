@@ -161,7 +161,7 @@ export function PublishPanel({
               Public Event URL
             </p>
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <code className="flex-1 overflow-x-auto rounded-md border bg-white px-3 py-2 text-sm text-slate-800">
+              <code className="flex-1 overflow-x-auto break-all rounded-md border bg-white px-3 py-2 text-sm text-slate-800 sm:break-normal">
                 {publicUrl}
               </code>
               <div className="flex gap-2">

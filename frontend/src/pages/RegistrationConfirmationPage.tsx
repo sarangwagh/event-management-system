@@ -120,7 +120,7 @@ export function RegistrationConfirmationPage() {
                       className="flex flex-col justify-between gap-1 px-4 py-2.5 text-sm sm:flex-row sm:gap-4"
                     >
                       <dt className="font-medium text-slate-600">{entry.label}</dt>
-                      <dd className="text-slate-900 sm:text-right">{formatted || "—"}</dd>
+                      <dd className="break-words text-slate-900 sm:text-right">{formatted || "—"}</dd>
                     </div>
                   );
                 })}
