@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.routers.auth import router as auth_router
 from app.routers.events import router as events_router
+from app.routers.form_fields import router as form_fields_router
 from app.routers.landing_page import router as landing_page_router
 from app.routers.uploads import router as uploads_router
 
@@ -29,6 +30,7 @@ app.include_router(auth_router)
 app.include_router(uploads_router)
 app.include_router(events_router)
 app.include_router(landing_page_router)
+app.include_router(form_fields_router)
 
 
 @app.get("/api/health", tags=["health"])

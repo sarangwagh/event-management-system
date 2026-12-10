@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ApiError, resolveMediaUrl } from "@/api/client";
 import { createEvent, fetchEvent, updateEvent, uploadImage } from "@/api/events";
 import { AppShell } from "@/components/layout/AppShell";
+import { FormBuilder } from "@/components/builder/FormBuilder";
 import { LandingPageBuilder } from "@/components/builder/LandingPageBuilder";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -208,6 +209,8 @@ export function EventStudioPage() {
         </div>
       ) : activeTab === "landing" && eventData ? (
         <LandingPageBuilder event={eventData} />
+      ) : activeTab === "form" && eventData ? (
+        <FormBuilder event={eventData} />
       ) : activeTab !== "details" ? (
         <Card>
           <CardHeader>
