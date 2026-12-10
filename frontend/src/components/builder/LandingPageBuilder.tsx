@@ -5,16 +5,26 @@ import {
   EyeOff,
   ImagePlus,
   Loader2,
+  Monitor,
   Plus,
   Save,
+  Smartphone,
+  Tablet,
+  Ticket,
   Trash2,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { resolveMediaUrl } from "@/api/client";
 import { uploadImage } from "@/api/events";
+import { fetchFormFields } from "@/api/formFields";
 import { fetchLandingPage, updateLandingPage } from "@/api/landing";
+import { fetchTicketsConfig } from "@/api/tickets";
+import { DynamicFormFields } from "@/components/public/DynamicFormFields";
 import { LandingPageRenderer } from "@/components/public/LandingPageRenderer";
+import { useAuth } from "@/hooks/useAuth";
+import type { FormValuesMap } from "@/lib/formValidation";
 import { validateImageFile } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +33,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { EventSummary } from "@/types/events";
+import type { FormFieldConfig } from "@/types/formFields";
+import type { TicketCategory } from "@/types/tickets";
 import type {
   AppearanceOption,
   FaqItem,
@@ -114,7 +126,12 @@ function createDefaultSection(type: LandingSectionType, event: EventSummary): La
 }
 
 export function LandingPageBuilder({ event }: { event: EventSummary }) {
+  const { organization } = useAuth();
   const [config, setConfig] = useState<LandingPageConfig | null>(null);
+  const [previewFields, setPreviewFields] = useState<FormFieldConfig[]>([]);
+  const [previewTickets, setPreviewTickets] = useState<TicketCategory[]>([]);
+  const [previewValues, setPreviewValues] = useState<FormValuesMap>({});
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
@@ -130,6 +147,32 @@ export function LandingPageBuilder({ event }: { event: EventSummary }) {
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load builder"))
       .finally(() => setLoading(false));
   }, [event.id]);
+
+  useEffect(() => {
+    if (!showPreviewModal) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowPreviewModal(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    Promise.all([fetchFormFields(event.id), fetchTicketsConfig(event.id)])
+      .then(([fields, tickets]) => {
+        setPreviewFields(fields);
+        setPreviewTickets(tickets.categories);
+      })
+      .catch(() => {});
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showPreviewModal, event.id]);
 
   async function handleUploadSectionImage(
     file: File,
@@ -551,26 +594,153 @@ export function LandingPageBuilder({ event }: { event: EventSummary }) {
         </div>
       </div>
 
-      {/* Live Preview Modal */}
-      {showPreviewModal && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-slate-950/75 backdrop-blur-sm">
-          <div className="flex items-center justify-between border-b bg-white px-4 py-3 sm:px-6">
-            <div className="flex items-center gap-2">
-              <Badge>Live Preview</Badge>
-              <span className="text-sm font-medium text-slate-700">
-                Previewing unsaved &amp; saved layout for {event.name}
-              </span>
+      {/* Live Preview Modal rendered in document.body portal so parent layouts never overlap */}
+      {showPreviewModal &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] flex flex-col bg-slate-900/90 backdrop-blur-sm">
+            <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-white px-4 py-3 shadow-sm sm:px-6">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Badge>Live Preview</Badge>
+                <span className="truncate text-sm font-semibold text-slate-800">{event.name}</span>
+                <Badge variant="outline" className="hidden capitalize sm:inline-flex">
+                  {event.status}
+                </Badge>
+              </div>
+
+              <div className="hidden items-center gap-1 rounded-lg border bg-slate-100 p-1 md:flex">
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice("desktop")}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    previewDevice === "desktop"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Monitor className="h-3.5 w-3.5" />
+                  Desktop
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice("tablet")}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    previewDevice === "tablet"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Tablet className="h-3.5 w-3.5" />
+                  Tablet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice("mobile")}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    previewDevice === "mobile"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Smartphone className="h-3.5 w-3.5" />
+                  Mobile
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button size="sm" onClick={handleSave} disabled={saving}>
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  Save
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setShowPreviewModal(false)}>
+                  <X className="h-4 w-4" />
+                  Close
+                </Button>
+              </div>
+            </header>
+
+            <div className="flex-1 overflow-y-auto bg-slate-200/85 p-0 md:p-6">
+              <div
+                className={`mx-auto min-h-full overflow-hidden bg-white shadow-2xl transition-all ${
+                  previewDevice === "mobile"
+                    ? "max-w-[390px] rounded-2xl border"
+                    : previewDevice === "tablet"
+                    ? "max-w-[768px] rounded-2xl border"
+                    : "w-full md:rounded-xl md:border"
+                }`}
+              >
+                <LandingPageRenderer
+                  event={event}
+                  config={config}
+                  organizationName={organization?.name}
+                  registrationSlot={
+                    <div
+                      className={`rounded-2xl border p-5 shadow-md ${
+                        config.theme_config.appearance === "dark"
+                          ? "border-slate-800 bg-slate-900 text-slate-100"
+                          : "bg-white text-slate-900"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"
+                          style={{ backgroundColor: config.theme_config.primary_color || "#2563eb" }}
+                        >
+                          <Ticket className="h-3.5 w-3.5" />
+                          Free Registration
+                        </span>
+                        <Badge variant="outline">Preview Mode</Badge>
+                      </div>
+                      <h3 className="mt-3 text-lg font-bold">Register Now</h3>
+
+                      <div className="mt-4 space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Ticket Categories ({previewTickets.length})
+                        </p>
+                        {previewTickets.length === 0 ? (
+                          <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                            Ticket categories configured in Step 4 will appear here.
+                          </p>
+                        ) : (
+                          previewTickets.map((tier, idx) => (
+                            <div
+                              key={tier.id ?? idx}
+                              className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
+                            >
+                              <span className="font-medium">{tier.name}</span>
+                              <Badge variant="outline">{tier.remaining_seats} left</Badge>
+                            </div>
+                          ))
+                        )}
+                      </div>
+
+                      {previewFields.length > 0 && (
+                        <div className="mt-4 space-y-3 border-t pt-4">
+                          <DynamicFormFields
+                            fields={previewFields}
+                            values={previewValues}
+                            onChange={(k, v) =>
+                              setPreviewValues((prev) => ({ ...prev, [k]: v }))
+                            }
+                          />
+                        </div>
+                      )}
+
+                      <Button
+                        type="button"
+                        disabled
+                        className="mt-5 w-full text-white opacity-80"
+                        style={{ backgroundColor: config.theme_config.primary_color || "#2563eb" }}
+                      >
+                        Submission Disabled in Preview
+                      </Button>
+                    </div>
+                  }
+                />
+              </div>
             </div>
-            <Button size="sm" variant="outline" onClick={() => setShowPreviewModal(false)}>
-              <X className="h-4 w-4" />
-              Close Preview
-            </Button>
-          </div>
-          <div className="flex-1 overflow-y-auto bg-white">
-            <LandingPageRenderer event={event} config={config} />
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

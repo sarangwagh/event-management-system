@@ -253,6 +253,7 @@ export function PublicEventPage() {
     <LandingPageRenderer
       event={data.event}
       config={data.landing_page}
+      organizationName={data.organization_name}
       registrationSlot={registrationCard}
     />
   );
