@@ -1,5 +1,5 @@
-import { Loader2, Plus, Save, Ticket, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight, Loader2, Plus, Save, Ticket, Trash2 } from "lucide-react";
+import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { fetchTicketsConfig, saveTicketsConfig } from "@/api/tickets";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { EventSummary } from "@/types/events";
+import type { StudioStepHandle } from "@/types/studio";
 import type { TicketCategory, TicketsConfig } from "@/types/tickets";
 
 function toDateTimeLocal(isoString: string): string {
@@ -18,13 +19,14 @@ function toDateTimeLocal(isoString: string): string {
   )}:${pad(date.getMinutes())}`;
 }
 
-export function TicketsBuilder({
-  event,
-  onUpdated,
-}: {
-  event: EventSummary;
-  onUpdated?: () => void;
-}) {
+export const TicketsBuilder = forwardRef<
+  StudioStepHandle,
+  {
+    event: EventSummary;
+    onUpdated?: () => void;
+    onSaveAndNext?: () => void;
+  }
+>(function TicketsBuilder({ event, onUpdated, onSaveAndNext }, ref) {
   const [config, setConfig] = useState<TicketsConfig | null>(null);
   const [maxCapacity, setMaxCapacity] = useState<number>(event.max_capacity);
   const [regStartLocal, setRegStartLocal] = useState<string>("");
@@ -75,36 +77,37 @@ export function TicketsBuilder({
     ]);
   }
 
-  async function handleSave() {
+  async function handleSave(): Promise<boolean> {
+    if (loading) return false;
     setError(null);
     setNotice(null);
 
     if (!Number.isInteger(maxCapacity) || maxCapacity < 1 || maxCapacity > 1000000) {
       setError("Max event capacity must be a whole number between 1 and 1,000,000.");
-      return;
+      return false;
     }
 
     const totalBooked = config?.total_registrations ?? 0;
     if (maxCapacity < totalBooked) {
       setError(`Max event capacity cannot be less than already booked seats (${totalBooked}).`);
-      return;
+      return false;
     }
 
     if (!regStartLocal || !regEndLocal) {
       setError("Please specify both registration start and end dates.");
-      return;
+      return false;
     }
 
     const startDate = new Date(regStartLocal);
     const endDate = new Date(regEndLocal);
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
       setError("Registration end date must be after the start date.");
-      return;
+      return false;
     }
 
     if (categories.length === 0) {
       setError("Add at least one ticket category.");
-      return;
+      return false;
     }
 
     const seenNames = new Set<string>();
@@ -112,21 +115,21 @@ export function TicketsBuilder({
       const trimmed = c.name.trim();
       if (!trimmed || trimmed.length > 120) {
         setError("Every ticket category requires a name (1 to 120 characters).");
-        return;
+        return false;
       }
       const lower = trimmed.toLowerCase();
       if (seenNames.has(lower)) {
         setError(`Duplicate ticket category name "${trimmed}" is not allowed.`);
-        return;
+        return false;
       }
       seenNames.add(lower);
       if (!Number.isInteger(c.quantity) || c.quantity < 1 || c.quantity > 1000000) {
         setError(`Quantity for "${trimmed}" must be a whole number between 1 and 1,000,000.`);
-        return;
+        return false;
       }
       if (c.quantity < c.registered_count) {
         setError(`Quantity for "${trimmed}" cannot be below booked seats (${c.registered_count}).`);
-        return;
+        return false;
       }
     }
 
@@ -150,12 +153,16 @@ export function TicketsBuilder({
       setCategories(updated.categories);
       setNotice("Ticket categories and registration limits saved.");
       onUpdated?.();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save ticket configuration");
+      return false;
     } finally {
       setSaving(false);
     }
   }
+
+  useImperativeHandle(ref, () => ({ save: handleSave }));
 
   if (loading) {
     return (
@@ -178,19 +185,33 @@ export function TicketsBuilder({
             registration dates.
           </p>
         </div>
-        <Button type="button" onClick={handleSave} disabled={saving}>
-          {saving ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            <>
-              <Save className="h-4 w-4" />
-              Save Tickets &amp; Limits
-            </>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={handleSave} disabled={saving}>
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4" />
+                Save Tickets &amp; Limits
+              </>
+            )}
+          </Button>
+          {onSaveAndNext && (
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={async () => {
+                if (await handleSave()) onSaveAndNext();
+              }}
+            >
+              Save &amp; Next
+              <ArrowRight className="h-4 w-4" />
+            </Button>
           )}
-        </Button>
+        </div>
       </div>
 
       {error && (
@@ -368,6 +389,24 @@ export function TicketsBuilder({
           ))}
         </CardContent>
       </Card>
+      {onSaveAndNext && (
+        <div className="flex flex-wrap justify-end gap-3 pt-2">
+          <Button type="button" variant="outline" onClick={handleSave} disabled={saving}>
+            <Save className="h-4 w-4" />
+            Save Tickets &amp; Limits
+          </Button>
+          <Button
+            type="button"
+            disabled={saving}
+            onClick={async () => {
+              if (await handleSave()) onSaveAndNext();
+            }}
+          >
+            Save &amp; Next
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
     </div>
   );
-}
+});

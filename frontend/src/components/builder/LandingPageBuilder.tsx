@@ -1,5 +1,6 @@
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Eye,
   EyeOff,
@@ -14,7 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { createPortal } from "react-dom";
 import { resolveMediaUrl } from "@/api/client";
 import { uploadImage } from "@/api/events";
@@ -34,6 +35,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { EventSummary } from "@/types/events";
 import type { FormFieldConfig } from "@/types/formFields";
+import type { StudioStepHandle } from "@/types/studio";
 import type { TicketCategory } from "@/types/tickets";
 import type {
   AppearanceOption,
@@ -125,7 +127,10 @@ function createDefaultSection(type: LandingSectionType, event: EventSummary): La
   }
 }
 
-export function LandingPageBuilder({ event }: { event: EventSummary }) {
+export const LandingPageBuilder = forwardRef<
+  StudioStepHandle,
+  { event: EventSummary; onSaveAndNext?: () => void }
+>(function LandingPageBuilder({ event, onSaveAndNext }, ref) {
   const { organization } = useAuth();
   const [config, setConfig] = useState<LandingPageConfig | null>(null);
   const [previewFields, setPreviewFields] = useState<FormFieldConfig[]>([]);
@@ -192,14 +197,14 @@ export function LandingPageBuilder({ event }: { event: EventSummary }) {
     }
   }
 
-  async function handleSave() {
-    if (!config) return;
+  async function handleSave(): Promise<boolean> {
+    if (loading || !config) return false;
     setError(null);
     setNotice(null);
 
     if (config.headline.trim().length < 2 || config.headline.trim().length > 250) {
       setError("Page headline must be between 2 and 250 characters.");
-      return;
+      return false;
     }
 
     const hexRe = /^#[0-9a-fA-F]{6}$/;
@@ -209,13 +214,13 @@ export function LandingPageBuilder({ event }: { event: EventSummary }) {
       !hexRe.test(config.theme_config.background_color)
     ) {
       setError("Theme colors must be valid 6-digit hex codes (e.g. #2563eb).");
-      return;
+      return false;
     }
 
     for (const sec of config.sections) {
       if (!sec.title.trim()) {
         setError(`Every section must have a title (check ${sec.type}).`);
-        return;
+        return false;
       }
     }
 
@@ -231,12 +236,16 @@ export function LandingPageBuilder({ event }: { event: EventSummary }) {
       });
       setConfig(updated);
       setNotice("Landing page changes saved.");
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save landing page");
+      return false;
     } finally {
       setSaving(false);
     }
   }
+
+  useImperativeHandle(ref, () => ({ save: handleSave }));
 
   function moveSection(index: number, direction: -1 | 1) {
     if (!config) return;
@@ -294,7 +303,7 @@ export function LandingPageBuilder({ event }: { event: EventSummary }) {
             <Eye className="h-4 w-4" />
             Preview Page
           </Button>
-          <Button onClick={handleSave} disabled={saving}>
+          <Button variant="outline" onClick={handleSave} disabled={saving}>
             {saving ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -303,10 +312,21 @@ export function LandingPageBuilder({ event }: { event: EventSummary }) {
             ) : (
               <>
                 <Save className="h-4 w-4" />
-                Save Landing Page
+                Save
               </>
             )}
           </Button>
+          {onSaveAndNext && (
+            <Button
+              onClick={async () => {
+                if (await handleSave()) onSaveAndNext();
+              }}
+              disabled={saving}
+            >
+              Save &amp; Next
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -741,9 +761,27 @@ export function LandingPageBuilder({ event }: { event: EventSummary }) {
           </div>,
           document.body
         )}
+      {onSaveAndNext && (
+        <div className="flex flex-wrap justify-end gap-3 pt-2">
+          <Button type="button" variant="outline" onClick={handleSave} disabled={saving}>
+            <Save className="h-4 w-4" />
+            Save
+          </Button>
+          <Button
+            type="button"
+            disabled={saving}
+            onClick={async () => {
+              if (await handleSave()) onSaveAndNext();
+            }}
+          >
+            Save &amp; Next
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
     </div>
   );
-}
+});
 
 function SectionEditorCard({
   section,

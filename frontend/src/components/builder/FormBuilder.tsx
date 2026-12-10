@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowDown, ArrowRight, ArrowUp, Loader2, Plus, Save, Trash2, X } from "lucide-react";
+import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { fetchFormFields, saveFormFields } from "@/api/formFields";
 import { DynamicFormFields } from "@/components/public/DynamicFormFields";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import {
   type FormFieldConfig,
   type FormFieldType,
 } from "@/types/formFields";
+import type { StudioStepHandle } from "@/types/studio";
 
 const PRESET_FIELDS: Omit<FormFieldConfig, "id" | "order_index">[] = [
   {
@@ -99,7 +100,10 @@ function generateFieldKey(label: string, existingKeys: Set<string>): string {
   return candidate;
 }
 
-export function FormBuilder({ event }: { event: EventSummary }) {
+export const FormBuilder = forwardRef<
+  StudioStepHandle,
+  { event: EventSummary; onSaveAndNext?: () => void }
+>(function FormBuilder({ event, onSaveAndNext }, ref) {
   const [fields, setFields] = useState<FormFieldConfig[]>([]);
   const [previewValues, setPreviewValues] = useState<FormValuesMap>({});
   const [loading, setLoading] = useState(true);
@@ -163,12 +167,13 @@ export function FormBuilder({ event }: { event: EventSummary }) {
     setFields(next);
   }
 
-  async function handleSave() {
+  async function handleSave(): Promise<boolean> {
+    if (loading) return false;
     setError(null);
     setNotice(null);
     if (fields.length === 0) {
       setError("Add at least one registration form field before saving.");
-      return;
+      return false;
     }
 
     const cleanedFields: FormFieldConfig[] = [];
@@ -176,18 +181,18 @@ export function FormBuilder({ event }: { event: EventSummary }) {
       const trimmedLabel = f.label.trim();
       if (!trimmedLabel || trimmedLabel.length > 200) {
         setError("Every form field must have a label (1 to 200 characters).");
-        return;
+        return false;
       }
       if (["dropdown", "radio", "checkbox"].includes(f.field_type)) {
         const validOpts = f.options.map((o) => o.trim()).filter(Boolean);
         if (validOpts.length === 0) {
           setError(`Field "${trimmedLabel}" requires at least one non-empty option.`);
-          return;
+          return false;
         }
         const uniqueOpts = Array.from(new Set(validOpts));
         if (uniqueOpts.length !== validOpts.length) {
           setError(`Field "${trimmedLabel}" contains duplicate options.`);
-          return;
+          return false;
         }
         cleanedFields.push({ ...f, label: trimmedLabel, options: uniqueOpts });
       } else {
@@ -200,12 +205,16 @@ export function FormBuilder({ event }: { event: EventSummary }) {
       const saved = await saveFormFields(event.id, cleanedFields);
       setFields(saved);
       setNotice("Registration form schema saved.");
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save form fields");
+      return false;
     } finally {
       setSaving(false);
     }
   }
+
+  useImperativeHandle(ref, () => ({ save: handleSave }));
 
   if (loading) {
     return (
@@ -225,12 +234,12 @@ export function FormBuilder({ event }: { event: EventSummary }) {
             Configure participant fields, mandatory rules, and custom options for the public page.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={addCustomField}>
             <Plus className="h-4 w-4" />
             Add Custom Field
           </Button>
-          <Button type="button" onClick={handleSave} disabled={saving}>
+          <Button type="button" variant="outline" onClick={handleSave} disabled={saving}>
             {saving ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -243,6 +252,18 @@ export function FormBuilder({ event }: { event: EventSummary }) {
               </>
             )}
           </Button>
+          {onSaveAndNext && (
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={async () => {
+                if (await handleSave()) onSaveAndNext();
+              }}
+            >
+              Save &amp; Next
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -466,6 +487,24 @@ export function FormBuilder({ event }: { event: EventSummary }) {
           </Card>
         </div>
       </div>
+      {onSaveAndNext && (
+        <div className="flex flex-wrap justify-end gap-3 pt-2">
+          <Button type="button" variant="outline" onClick={handleSave} disabled={saving}>
+            <Save className="h-4 w-4" />
+            Save Form
+          </Button>
+          <Button
+            type="button"
+            disabled={saving}
+            onClick={async () => {
+              if (await handleSave()) onSaveAndNext();
+            }}
+          >
+            Save &amp; Next
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
     </div>
   );
-}
+});
