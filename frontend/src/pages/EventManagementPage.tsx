@@ -22,6 +22,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { deleteEvent, updateEventStatus } from "@/api/events";
 import { downloadParticipantsCsv, fetchEventManagement } from "@/api/management";
 import { AppShell } from "@/components/layout/AppShell";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -225,11 +226,12 @@ export function EventManagementPage() {
         )}
       </div>
 
-      {error && (
-        <div className="mb-6 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
-          {error}
-        </div>
-      )}
+      <AlertBanner
+        className="mb-6"
+        variant="error"
+        message={error}
+        onDismiss={() => setError(null)}
+      />
 
       {loading && !data ? (
         <div className="flex items-center justify-center gap-2 py-12 text-muted-foreground">

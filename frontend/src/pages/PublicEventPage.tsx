@@ -6,6 +6,7 @@ import { ApiError } from "@/api/client";
 import { fetchPublicEvent, submitPublicRegistration } from "@/api/public";
 import { DynamicFormFields } from "@/components/public/DynamicFormFields";
 import { LandingPageRenderer } from "@/components/public/LandingPageRenderer";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -292,11 +293,12 @@ export function PublicEventPage() {
                   }}
                 />
 
-                {submitError && (
-                  <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                    {submitError}
-                  </div>
-                )}
+                <AlertBanner
+                  variant="error"
+                  message={submitError}
+                  onDismiss={() => setSubmitError(null)}
+                  className="px-3 py-2 text-xs"
+                />
 
                 <Button
                   type="submit"

@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { ApiError } from "@/api/client";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -62,11 +63,11 @@ export function LoginPage() {
 
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-            {serverError && (
-              <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {serverError}
-              </div>
-            )}
+            <AlertBanner
+              variant="error"
+              message={serverError}
+              onDismiss={() => setServerError(null)}
+            />
 
             <div className="space-y-1.5">
               <Label htmlFor="email">Organization Email</Label>

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { updateEventStatus } from "@/api/events";
 import { fetchFormFields } from "@/api/formFields";
 import { fetchTicketsConfig } from "@/api/tickets";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +24,7 @@ export function PublishPanel({
   const [updating, setUpdating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ticketWarnDismissed, setTicketWarnDismissed] = useState(false);
 
   useEffect(() => {
     setLoadingChecks(true);
@@ -152,11 +154,7 @@ export function PublishPanel({
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
-          {error && (
-            <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
-              {error}
-            </div>
-          )}
+          <AlertBanner variant="error" message={error} onDismiss={() => setError(null)} />
 
           <div className="rounded-xl border bg-slate-50 p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -202,10 +200,13 @@ export function PublishPanel({
             </div>
           </div>
 
-          {!loadingChecks && ticketCount === 0 && (
-            <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-              Configure and save at least one ticket category in Step 2 before publishing.
-            </div>
+          {!loadingChecks && ticketCount === 0 && !ticketWarnDismissed && (
+            <AlertBanner
+              variant="warning"
+              autoDismissMs={8000}
+              onDismiss={() => setTicketWarnDismissed(true)}
+              message="Configure and save at least one ticket category in Step 2 before publishing."
+            />
           )}
 
           <div className="flex flex-wrap gap-3">

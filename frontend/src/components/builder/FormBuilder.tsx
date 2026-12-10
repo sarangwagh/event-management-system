@@ -5,6 +5,7 @@ import { fetchFormFields, saveFormFields } from "@/api/formFields";
 import { fetchLandingPage } from "@/api/landing";
 import { fetchTicketsConfig } from "@/api/tickets";
 import { DynamicFormFields } from "@/components/public/DynamicFormFields";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -122,6 +123,7 @@ export const FormBuilder = forwardRef<
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [emailTipDismissed, setEmailTipDismissed] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pendingScrollKey, setPendingScrollKey] = useState<string | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -357,21 +359,20 @@ export const FormBuilder = forwardRef<
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-          {notice}
-        </div>
-      )}
-      {!fields.some((f) => f.field_type === "email") && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-          Tip: Add an <strong>Email</strong> field so participants receive confirmation emails and
-          are searchable by email.
-        </div>
+      <AlertBanner variant="error" message={error} onDismiss={() => setError(null)} />
+      <AlertBanner variant="success" message={notice} onDismiss={() => setNotice(null)} />
+      {!fields.some((f) => f.field_type === "email") && !emailTipDismissed && (
+        <AlertBanner
+          variant="warning"
+          autoDismissMs={8000}
+          onDismiss={() => setEmailTipDismissed(true)}
+          message={
+            <>
+              Tip: Add an <strong>Email</strong> field so participants receive confirmation emails
+              and are searchable by email.
+            </>
+          }
+        />
       )}
 
       {/* Quick Presets & Custom Field Action */}

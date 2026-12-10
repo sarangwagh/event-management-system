@@ -1,6 +1,7 @@
 import { ArrowRight, Loader2, Plus, Save, Ticket, Trash2 } from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { fetchTicketsConfig, saveTicketsConfig } from "@/api/tickets";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -276,16 +277,8 @@ export const TicketsBuilder = forwardRef<
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-          {notice}
-        </div>
-      )}
+      <AlertBanner variant="error" message={error} onDismiss={() => setError(null)} />
+      <AlertBanner variant="success" message={notice} onDismiss={() => setNotice(null)} />
 
       <Card>
         <CardHeader>

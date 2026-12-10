@@ -12,6 +12,7 @@ import { FormBuilder } from "@/components/builder/FormBuilder";
 import { LandingPageBuilder } from "@/components/builder/LandingPageBuilder";
 import { PublishPanel } from "@/components/builder/PublishPanel";
 import { TicketsBuilder } from "@/components/builder/TicketsBuilder";
+import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -399,16 +400,16 @@ export function EventStudioPage() {
               className="space-y-5"
               noValidate
             >
-              {serverError && (
-                <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {serverError}
-                </div>
-              )}
-              {savedNotice && (
-                <div className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-                  {savedNotice}
-                </div>
-              )}
+              <AlertBanner
+                variant="error"
+                message={serverError}
+                onDismiss={() => setServerError(null)}
+              />
+              <AlertBanner
+                variant="success"
+                message={savedNotice}
+                onDismiss={() => setSavedNotice(null)}
+              />
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
