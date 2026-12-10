@@ -339,6 +339,21 @@ export function EventStudioPage() {
           <Loader2 className="h-5 w-5 animate-spin" />
           <span>Loading event...</span>
         </div>
+      ) : isEditing && !eventData ? (
+        <Card className="border-destructive/40">
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+            <p className="text-base font-semibold text-slate-900">Unable to load event</p>
+            <p className="max-w-md text-sm text-destructive">
+              {serverError || "This event could not be found or you do not have access to it."}
+            </p>
+            <Link to="/dashboard">
+              <Button variant="outline" size="sm">
+                <ArrowLeft className="h-4 w-4" />
+                Back to Dashboard
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
       ) : activeTab === "tickets" && eventData ? (
         <TicketsBuilder
           event={eventData}
@@ -376,6 +391,7 @@ export function EventStudioPage() {
                   <Button
                     type="button"
                     variant="outline"
+                    className="flex-1 sm:flex-initial"
                     disabled={isSubmitting || uploadingField !== null}
                     onClick={() => void handleSubmit((vals) => onSubmitDetails(vals, false))()}
                   >
@@ -393,6 +409,7 @@ export function EventStudioPage() {
                   </Button>
                   <Button
                     type="button"
+                    className="flex-1 sm:flex-initial"
                     disabled={isSubmitting || uploadingField !== null}
                     onClick={() => void handleSubmit((vals) => onSubmitDetails(vals, true))()}
                   >
@@ -403,6 +420,7 @@ export function EventStudioPage() {
               ) : (
                 <Button
                   type="button"
+                  className="w-full sm:w-auto"
                   disabled={isSubmitting || uploadingField !== null}
                   onClick={() => void handleSubmit((vals) => onSubmitDetails(vals, true))()}
                 >
@@ -598,80 +616,86 @@ export function EventStudioPage() {
               <div className="grid gap-6 rounded-lg border bg-slate-50 p-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="banner_upload">Event Banner Image</Label>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {bannerUrl ? (
                       <img
                         src={resolveMediaUrl(bannerUrl) ?? ""}
                         alt="Event banner preview"
-                        className="h-16 w-28 rounded-md border object-cover"
+                        className="h-16 w-28 shrink-0 rounded-md border bg-white object-contain"
                       />
                     ) : (
-                      <div className="flex h-16 w-28 items-center justify-center rounded-md border border-dashed bg-white text-muted-foreground">
+                      <div className="flex h-16 w-28 shrink-0 items-center justify-center rounded-md border border-dashed bg-white text-muted-foreground">
                         <ImagePlus className="h-5 w-5" />
                       </div>
                     )}
-                    <Input
-                      id="banner_upload"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      aria-invalid={Boolean(bannerError)}
-                      disabled={uploadingField === "banner"}
-                      onChange={(e) => handleImageUpload(e, "banner")}
-                    />
-                    {bannerUrl && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        title="Remove banner"
-                        onClick={() => {
-                          setBannerUrl(null);
-                          setBannerError(null);
-                        }}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    )}
+                    <div className="flex min-w-[180px] flex-1 items-center gap-2">
+                      <Input
+                        id="banner_upload"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        aria-invalid={Boolean(bannerError)}
+                        disabled={uploadingField === "banner"}
+                        onChange={(e) => handleImageUpload(e, "banner")}
+                      />
+                      {bannerUrl && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="shrink-0"
+                          title="Remove banner"
+                          onClick={() => {
+                            setBannerUrl(null);
+                            setBannerError(null);
+                          }}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   {bannerError && <p className="text-xs text-destructive">{bannerError}</p>}
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="logo_upload">Event Logo Image</Label>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {logoUrl ? (
                       <img
                         src={resolveMediaUrl(logoUrl) ?? ""}
                         alt="Event logo preview"
-                        className="h-16 w-16 rounded-md border object-cover"
+                        className="h-16 w-16 shrink-0 rounded-md border bg-white object-contain"
                       />
                     ) : (
-                      <div className="flex h-16 w-16 items-center justify-center rounded-md border border-dashed bg-white text-muted-foreground">
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed bg-white text-muted-foreground">
                         <ImagePlus className="h-5 w-5" />
                       </div>
                     )}
-                    <Input
-                      id="logo_upload"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      aria-invalid={Boolean(logoError)}
-                      disabled={uploadingField === "logo"}
-                      onChange={(e) => handleImageUpload(e, "logo")}
-                    />
-                    {logoUrl && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        title="Remove logo"
-                        onClick={() => {
-                          setLogoUrl(null);
-                          setLogoError(null);
-                        }}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    )}
+                    <div className="flex min-w-[180px] flex-1 items-center gap-2">
+                      <Input
+                        id="logo_upload"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        aria-invalid={Boolean(logoError)}
+                        disabled={uploadingField === "logo"}
+                        onChange={(e) => handleImageUpload(e, "logo")}
+                      />
+                      {logoUrl && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="shrink-0"
+                          title="Remove logo"
+                          onClick={() => {
+                            setLogoUrl(null);
+                            setLogoError(null);
+                          }}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   {logoError && <p className="text-xs text-destructive">{logoError}</p>}
                 </div>

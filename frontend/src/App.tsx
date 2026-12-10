@@ -1,3 +1,4 @@
+import { Loader2 } from "lucide-react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
@@ -11,7 +12,14 @@ import { SignupPage } from "@/pages/SignupPage";
 
 function RootRedirect() {
   const { organization, isLoading } = useAuth();
-  if (isLoading) return null;
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center gap-2 bg-slate-50 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" />
+        <span>Loading workspace...</span>
+      </div>
+    );
+  }
   return <Navigate to={organization ? "/dashboard" : "/login"} replace />;
 }
 

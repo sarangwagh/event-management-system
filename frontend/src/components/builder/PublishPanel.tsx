@@ -76,23 +76,29 @@ export function PublishPanel({
             Make your event landing page live and share the public registration URL.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {event.status === "published" && (
-            <Link to={`/event/${event.slug}`} target="_blank" rel="noreferrer">
-              <Button type="button" variant="outline">
+            <Link
+              to={`/event/${event.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex-1 sm:flex-initial"
+            >
+              <Button type="button" variant="outline" className="w-full sm:w-auto">
                 <ExternalLink className="h-4 w-4" />
                 View Live
               </Button>
             </Link>
           )}
-          <Link to={`/events/${event.id}/manage`}>
-            <Button type="button" variant="outline">
-              Manage Event
+          <Link to={`/events/${event.id}/manage`} className="flex-1 sm:flex-initial">
+            <Button type="button" variant="outline" className="w-full sm:w-auto">
+              Event Stats
             </Button>
           </Link>
           {event.status !== "published" ? (
             <Button
               type="button"
+              className="w-full sm:w-auto"
               disabled={updating || ticketCount === 0}
               onClick={() => handleStatusChange({ status: "published", registrations_open: true })}
             >
@@ -102,6 +108,7 @@ export function PublishPanel({
           ) : (
             <Button
               type="button"
+              className="w-full sm:w-auto"
               variant={event.registrations_open ? "destructive" : "default"}
               disabled={updating}
               onClick={() =>
@@ -188,14 +195,28 @@ export function PublishPanel({
             </div>
             <div className="rounded-lg border p-3">
               <p className="text-xs text-muted-foreground">Form Fields</p>
-              <p className="mt-1 text-sm font-semibold">
-                {loadingChecks ? "..." : `${formCount} field(s) configured`}
+              <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold">
+                {loadingChecks ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                    Checking...
+                  </>
+                ) : (
+                  `${formCount} field(s) configured`
+                )}
               </p>
             </div>
             <div className="rounded-lg border p-3">
               <p className="text-xs text-muted-foreground">Ticket Categories</p>
-              <p className="mt-1 text-sm font-semibold">
-                {loadingChecks ? "..." : `${ticketCount} tier(s) configured`}
+              <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold">
+                {loadingChecks ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                    Checking...
+                  </>
+                ) : (
+                  `${ticketCount} tier(s) configured`
+                )}
               </p>
             </div>
           </div>

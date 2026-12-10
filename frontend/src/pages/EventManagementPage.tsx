@@ -81,6 +81,23 @@ export function EventManagementPage() {
     return () => clearTimeout(timer);
   }, [loadData]);
 
+  useEffect(() => {
+    if (!selectedParticipant && !confirmAction) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !actionBusy) {
+        setSelectedParticipant(null);
+        setConfirmAction(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedParticipant, confirmAction, actionBusy]);
+
   async function handleStatusAction(payload: {
     status?: EventStatus;
     registrations_open?: boolean;
@@ -238,6 +255,24 @@ export function EventManagementPage() {
           <Loader2 className="h-5 w-5 animate-spin" />
           <span>Loading event management dashboard...</span>
         </div>
+      ) : !data && error ? (
+        <Card className="border-destructive/40">
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+            <p className="text-base font-semibold text-slate-900">Unable to load event stats</p>
+            <p className="max-w-md text-sm text-destructive">{error}</p>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/dashboard">
+                <Button variant="outline" size="sm">
+                  <ArrowLeft className="h-4 w-4" />
+                  Back to Dashboard
+                </Button>
+              </Link>
+              <Button size="sm" onClick={() => void loadData()}>
+                Retry
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       ) : data && event ? (
         <div className="space-y-6">
           {/* Stats & Actions Row */}
@@ -498,8 +533,35 @@ export function EventManagementPage() {
               </div>
 
               {data.participants.length === 0 ? (
-                <div className="rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
-                  No participants match your current filters.
+                <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed py-12 text-center">
+                  <Users className="h-8 w-8 text-muted-foreground/50" />
+                  <div>
+                    <p className="font-medium text-slate-900">
+                      {search || categoryFilter || dateFrom || dateTo
+                        ? "No participants match your current filters"
+                        : "No participants have registered yet"}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {search || categoryFilter || dateFrom || dateTo
+                        ? "Try adjusting your search query, ticket category, or date range."
+                        : "Share your public event page to start collecting registrations."}
+                    </p>
+                  </div>
+                  {(search || categoryFilter || dateFrom || dateTo) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSearch("");
+                        setCategoryFilter("");
+                        setDateFrom("");
+                        setDateTo("");
+                      }}
+                    >
+                      Clear Filters
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <>
@@ -643,8 +705,13 @@ export function EventManagementPage() {
 
       {/* Cancel / Delete Confirmation Dialog */}
       {confirmAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <Card className="w-full max-w-md">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
+          onClick={() => {
+            if (!actionBusy) setConfirmAction(null);
+          }}
+        >
+          <Card className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
             <CardHeader>
               <CardTitle>
                 {confirmAction === "delete" ? "Delete Event Permanently?" : "Cancel This Event?"}
