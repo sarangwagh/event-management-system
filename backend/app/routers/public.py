@@ -110,11 +110,11 @@ def register_for_event(
     confirmation_url = (
         f"{settings.FRONTEND_URL.rstrip('/')}/event/{event.slug}/confirmation/{registration.registration_code}"
     )
-    if registration.participant_email:
-        org = db.get(Organization, event.organization_id)
-        landing = db.scalar(select(LandingPage).where(LandingPage.event_id == event.id))
-        theme = (landing.theme_config if landing else {}) or {}
+    org = db.get(Organization, event.organization_id)
+    landing = db.scalar(select(LandingPage).where(LandingPage.event_id == event.id))
+    theme = (landing.theme_config if landing else {}) or {}
 
+    if registration.participant_email:
         background_tasks.add_task(
             send_registration_confirmation_email,
             to_email=registration.participant_email,
@@ -137,6 +137,9 @@ def register_for_event(
         registration_code=registration.registration_code,
         event_name=event.name,
         event_slug=event.slug,
+        organization_name=org.name if org else None,
+        primary_color=str(theme.get("primary_color")) if theme.get("primary_color") else None,
+        accent_color=str(theme.get("accent_color")) if theme.get("accent_color") else None,
         event_date=event.event_date,
         start_time=event.start_time.strftime("%H:%M"),
         end_time=event.end_time.strftime("%H:%M"),
@@ -174,10 +177,17 @@ def get_registration_confirmation(
         )
 
     registration, event, category = row
+    org = db.get(Organization, event.organization_id)
+    landing = db.scalar(select(LandingPage).where(LandingPage.event_id == event.id))
+    theme = (landing.theme_config if landing else {}) or {}
+
     return RegistrationConfirmationOut(
         registration_code=registration.registration_code,
         event_name=event.name,
         event_slug=event.slug,
+        organization_name=org.name if org else None,
+        primary_color=str(theme.get("primary_color")) if theme.get("primary_color") else None,
+        accent_color=str(theme.get("accent_color")) if theme.get("accent_color") else None,
         event_date=event.event_date,
         start_time=event.start_time.strftime("%H:%M"),
         end_time=event.end_time.strftime("%H:%M"),

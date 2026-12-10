@@ -30,6 +30,9 @@ export interface RegistrationConfirmation {
   registration_code: string;
   event_name: string;
   event_slug: string;
+  organization_name?: string | null;
+  primary_color?: string | null;
+  accent_color?: string | null;
   event_date: string;
   start_time: string;
   end_time: string;

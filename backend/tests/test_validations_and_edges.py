@@ -318,13 +318,16 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
             ).status_code
             == 422
         )
+        today_start_iso = (
+            datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+        )
         # Max event capacity cannot be < sum of tier seats (5 + 6 = 11 > 10)
         assert (
             client.put(
                 f"/api/events/{ev_id}/tickets",
                 json={
                     "max_capacity": 10,
-                    "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                    "reg_start_at": today_start_iso,
                     "reg_end_at": (now_utc + timedelta(days=10)).isoformat(),
                     "categories": [
                         {"name": "General", "quantity": 5},
@@ -341,7 +344,7 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
                 f"/api/events/{ev_id}/tickets",
                 json={
                     "max_capacity": 10,
-                    "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                    "reg_start_at": today_start_iso,
                     "reg_end_at": "2027-09-02T12:00:00Z",
                     "categories": [
                         {"name": "General", "quantity": 5},
@@ -391,7 +394,7 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
             f"/api/events/{ev_id}/tickets",
             json={
                 "max_capacity": 10,
-                "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                "reg_start_at": today_start_iso,
                 "reg_end_at": (now_utc + timedelta(days=10)).isoformat(),
                 "categories": [
                     {"name": "General", "quantity": 5},
@@ -449,7 +452,7 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
                 f"/api/events/{ev_id}/tickets",
                 json={
                     "max_capacity": 10,
-                    "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                    "reg_start_at": today_start_iso,
                     "reg_end_at": (now_utc + timedelta(days=10)).isoformat(),
                     "categories": [{"id": vip_id, "name": "VIP", "quantity": 5}],
                 },
@@ -560,7 +563,10 @@ def test_registration_closes_on_all_lifecycle_and_capacity_triggers() -> None:
             f"/api/events/{ev_id}/tickets",
             json={
                 "max_capacity": 1,
-                "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                "reg_start_at": datetime.now()
+                .astimezone()
+                .replace(hour=0, minute=0, second=0, microsecond=0)
+                .isoformat(),
                 "reg_end_at": (now_utc + timedelta(days=2)).isoformat(),
                 "categories": [{"name": "Standard", "quantity": 1}],
             },
@@ -674,7 +680,10 @@ def test_registration_closes_on_all_lifecycle_and_capacity_triggers() -> None:
             f"/api/events/{ev_id}/tickets",
             json={
                 "max_capacity": 5,
-                "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                "reg_start_at": datetime.now()
+                .astimezone()
+                .replace(hour=0, minute=0, second=0, microsecond=0)
+                .isoformat(),
                 "reg_end_at": (now_utc + timedelta(days=2)).isoformat(),
                 "categories": [{"id": tier_id, "name": "Standard", "quantity": 5}],
             },
@@ -732,7 +741,10 @@ def test_registration_closes_on_all_lifecycle_and_capacity_triggers() -> None:
             f"/api/events/{ev2['id']}/tickets",
             json={
                 "max_capacity": 5,
-                "reg_start_at": (now_utc - timedelta(hours=1)).isoformat(),
+                "reg_start_at": datetime.now()
+                .astimezone()
+                .replace(hour=0, minute=0, second=0, microsecond=0)
+                .isoformat(),
                 "reg_end_at": (now_utc + timedelta(days=2)).isoformat(),
                 "categories": [{"name": "Standard", "quantity": 5}],
             },

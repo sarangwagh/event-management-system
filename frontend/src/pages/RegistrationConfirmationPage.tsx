@@ -5,12 +5,13 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   Globe,
   Loader2,
   Mail,
   MapPin,
   PartyPopper,
-  Printer,
+  QrCode,
   Share2,
   Sparkles,
   Ticket,
@@ -20,6 +21,11 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { fetchRegistrationConfirmation } from "@/api/public";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  buildTicketQrUrl,
+  downloadTicketQrPdf,
+  generateTicketQrDataUrl,
+} from "@/lib/ticketPdf";
 import { copyToClipboard } from "@/lib/utils";
 import type { ThemeConfig } from "@/types/landing";
 import type { RegistrationConfirmation } from "@/types/public";
@@ -73,6 +79,8 @@ export function RegistrationConfirmationPage() {
   const [error, setError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   useEffect(() => {
     if (initialState || !slug || !registrationCode) return;
@@ -82,6 +90,21 @@ export function RegistrationConfirmationPage() {
       .catch((err) => setError(err instanceof Error ? err.message : "Receipt not found"))
       .finally(() => setLoading(false));
   }, [initialState, slug, registrationCode]);
+
+  useEffect(() => {
+    if (!confirmation) return;
+    let active = true;
+    generateTicketQrDataUrl(buildTicketQrUrl(confirmation))
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [confirmation]);
 
   async function handleCopyCode() {
     if (!confirmation) return;
@@ -97,6 +120,21 @@ export function RegistrationConfirmationPage() {
     if (ok) {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
+    }
+  }
+
+  async function handleDownloadTicketPdf() {
+    if (!confirmation || downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      await downloadTicketQrPdf({
+        confirmation,
+        organizationName: routeState?.organizationName ?? confirmation.organization_name,
+        primaryColor: routeState?.theme?.primary_color ?? confirmation.primary_color,
+        accentColor: routeState?.theme?.accent_color ?? confirmation.accent_color,
+      });
+    } finally {
+      setDownloadingPdf(false);
     }
   }
 
@@ -123,8 +161,11 @@ export function RegistrationConfirmationPage() {
     );
   }
 
-  const primaryColor = routeState?.theme?.primary_color || "#10b981";
-  const accentColor = routeState?.theme?.accent_color || "#0f766e";
+  const primaryColor =
+    routeState?.theme?.primary_color || confirmation.primary_color || "#10b981";
+  const accentColor =
+    routeState?.theme?.accent_color || confirmation.accent_color || "#0f766e";
+  const hostName = routeState?.organizationName || confirmation.organization_name;
   const dateParts = formatConfirmationDate(confirmation.event_date);
   const isOnline = confirmation.mode.toLowerCase() === "online";
 
@@ -171,7 +212,7 @@ export function RegistrationConfirmationPage() {
               <p className="mt-2 max-w-md text-sm text-white/90 sm:text-base">
                 Your free spot for <strong className="text-white">{confirmation.event_name}</strong>{" "}
                 is officially reserved.
-                {routeState?.organizationName ? ` Hosted by ${routeState.organizationName}.` : ""}
+                {hostName ? ` Hosted by ${hostName}.` : ""}
               </p>
 
               {/* Pass Badges Row */}
@@ -254,6 +295,31 @@ export function RegistrationConfirmationPage() {
               </div>
             </div>
 
+            {/* Check-In QR Ticket Card */}
+            {qrDataUrl && (
+              <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row">
+                <div className="space-y-1 text-center sm:text-left">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <QrCode className="h-3.5 w-3.5" style={{ color: primaryColor }} />
+                    Digital Check-In QR
+                  </div>
+                  <p className="text-sm font-semibold text-slate-900">
+                    Show this QR code at the event entrance
+                  </p>
+                  <p className="font-mono text-xs text-slate-500">
+                    Ticket ID: {confirmation.registration_code}
+                  </p>
+                </div>
+                <div className="shrink-0 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+                  <img
+                    src={qrDataUrl}
+                    alt={`QR code for ${confirmation.registration_code}`}
+                    className="h-24 w-24 object-contain"
+                  />
+                </div>
+              </div>
+            )}
+
             {confirmation.participant_email && (
               <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-3.5 text-sm text-emerald-950">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
@@ -323,12 +389,22 @@ export function RegistrationConfirmationPage() {
                 </Button>
                 <Button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={handleDownloadTicketPdf}
+                  disabled={downloadingPdf}
                   className="flex-1 text-white sm:flex-initial"
                   style={{ backgroundColor: primaryColor }}
                 >
-                  <Printer className="h-4 w-4" />
-                  Print Pass
+                  {downloadingPdf ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Generating PDF...
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-4 w-4" />
+                      Download Ticket QR
+                    </>
+                  )}
                 </Button>
               </div>
             </div>

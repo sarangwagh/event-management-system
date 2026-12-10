@@ -139,11 +139,14 @@ def test_core_end_to_end_and_isolation() -> None:
         assert ff.status_code == 200
 
         # 5. Ticket categories & publish
+        today_start_iso = (
+            datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+        )
         bad_cap_tk = client.put(
             f"/api/events/{ev_id}/tickets",
             json={
                 "max_capacity": 2,
-                "reg_start_at": (datetime.now(UTC) - timedelta(minutes=30)).isoformat(),
+                "reg_start_at": today_start_iso,
                 "reg_end_at": "2027-07-14T23:59:00Z",
                 "categories": [
                     {"name": "General", "quantity": 1},
@@ -158,7 +161,7 @@ def test_core_end_to_end_and_isolation() -> None:
             f"/api/events/{ev_id}/tickets",
             json={
                 "max_capacity": 2,
-                "reg_start_at": (datetime.now(UTC) - timedelta(minutes=30)).isoformat(),
+                "reg_start_at": today_start_iso,
                 "reg_end_at": "2027-07-14T23:59:00Z",
                 "categories": [
                     {"name": "General", "quantity": 1},
@@ -260,7 +263,7 @@ def test_core_end_to_end_and_isolation() -> None:
         assert mgmt.json()["event"]["total_registrations"] == 2
         assert mgmt.json()["seats_remaining"] == 0
 
-        today_str = date.today().isoformat()
+        today_str = datetime.now(UTC).date().isoformat()
         filtered = client.get(
             f"/api/events/{ev_id}/manage?search=9333344444&ticket_category_id={vip_id}&date_from={today_str}&date_to={today_str}",
             headers={"Authorization": f"Bearer {tok_a}"},

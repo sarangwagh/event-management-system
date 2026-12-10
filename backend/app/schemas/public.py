@@ -43,6 +43,9 @@ class RegistrationConfirmationOut(BaseModel):
     registration_code: str
     event_name: str
     event_slug: str
+    organization_name: str | None = None
+    primary_color: str | None = None
+    accent_color: str | None = None
     event_date: date
     start_time: str
     end_time: str
