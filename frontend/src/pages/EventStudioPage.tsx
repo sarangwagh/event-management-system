@@ -311,13 +311,6 @@ export function EventStudioPage() {
             </p>
           </div>
         </div>
-        {eventData && (
-          <Link to={`/events/${eventData.id}/manage`}>
-            <Button variant="outline" size="sm">
-              Go to Management Dashboard
-            </Button>
-          </Link>
-        )}
       </div>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-3">
