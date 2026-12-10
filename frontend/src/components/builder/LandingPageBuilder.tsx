@@ -974,7 +974,7 @@ export const LandingPageBuilder = forwardRef<
 
             <div className="flex-1 overflow-y-auto bg-slate-200/85 p-0 md:p-6">
               <div
-                className={`mx-auto min-h-full overflow-hidden bg-white shadow-2xl transition-all ${previewDevice === "mobile"
+                className={`mx-auto min-h-full overflow-x-clip bg-white shadow-2xl transition-all ${previewDevice === "mobile"
                   ? "max-w-[390px] rounded-2xl border"
                   : previewDevice === "tablet"
                     ? "max-w-[768px] rounded-2xl border"
