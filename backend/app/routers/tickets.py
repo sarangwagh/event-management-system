@@ -1,0 +1,118 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.deps import get_owned_event
+from app.models.event import Event
+from app.models.registration import Registration
+from app.models.ticket_category import TicketCategory
+from app.schemas.tickets import TicketCategoryOut, TicketsConfigOut, TicketsConfigUpdate
+
+router = APIRouter(prefix="/api/events/{event_id}/tickets", tags=["tickets"])
+
+
+def _serialize_tickets(event: Event, db: Session) -> TicketsConfigOut:
+    categories = list(
+        db.scalars(
+            select(TicketCategory)
+            .where(TicketCategory.event_id == event.id)
+            .order_by(TicketCategory.id.asc())
+        )
+    )
+    total_registrations = (
+        db.scalar(select(func.count(Registration.id)).where(Registration.event_id == event.id)) or 0
+    )
+
+    return TicketsConfigOut(
+        event_id=event.id,
+        max_capacity=event.max_capacity,
+        total_registrations=total_registrations,
+        remaining_event_seats=max(0, event.max_capacity - total_registrations),
+        reg_start_at=event.reg_start_at,
+        reg_end_at=event.reg_end_at,
+        categories=[
+            TicketCategoryOut(
+                id=c.id,
+                event_id=c.event_id,
+                name=c.name,
+                description=c.description,
+                quantity=c.quantity,
+                registered_count=c.registered_count,
+                remaining_seats=max(0, c.quantity - c.registered_count),
+            )
+            for c in categories
+        ],
+    )
+
+
+@router.get("", response_model=TicketsConfigOut)
+def get_tickets_config(
+    event: Event = Depends(get_owned_event),
+    db: Session = Depends(get_db),
+) -> TicketsConfigOut:
+    """Return event capacity limits, registration window, and ticket categories."""
+    return _serialize_tickets(event, db)
+
+
+@router.put("", response_model=TicketsConfigOut)
+def update_tickets_config(
+    payload: TicketsConfigUpdate,
+    event: Event = Depends(get_owned_event),
+    db: Session = Depends(get_db),
+) -> TicketsConfigOut:
+    """Update capacity, registration dates, and ticket categories safely."""
+    total_registrations = (
+        db.scalar(select(func.count(Registration.id)).where(Registration.event_id == event.id)) or 0
+    )
+    if payload.max_capacity < total_registrations:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Max capacity cannot be less than current registrations ({total_registrations}).",
+        )
+
+    existing_rows = list(
+        db.scalars(select(TicketCategory).where(TicketCategory.event_id == event.id))
+    )
+    existing_by_id = {row.id: row for row in existing_rows}
+    incoming_ids = {item.id for item in payload.categories if item.id is not None}
+
+    # Block removing ticket categories that already have participant registrations.
+    for row in existing_rows:
+        if row.id not in incoming_ids:
+            if row.registered_count > 0:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Cannot remove '{row.name}' because {row.registered_count} participant(s) already registered for it.",
+                )
+            db.delete(row)
+
+    for item in payload.categories:
+        if item.id is not None and item.id in existing_by_id:
+            row = existing_by_id[item.id]
+            if item.quantity < row.registered_count:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Quantity for '{item.name}' cannot be below already registered seats ({row.registered_count}).",
+                )
+            row.name = item.name
+            row.description = item.description
+            row.quantity = item.quantity
+        else:
+            db.add(
+                TicketCategory(
+                    event_id=event.id,
+                    name=item.name,
+                    description=item.description,
+                    quantity=item.quantity,
+                    registered_count=0,
+                )
+            )
+
+    event.max_capacity = payload.max_capacity
+    event.reg_start_at = payload.reg_start_at
+    event.reg_end_at = payload.reg_end_at
+
+    db.commit()
+    db.refresh(event)
+    return _serialize_tickets(event, db)

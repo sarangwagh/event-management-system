@@ -1,0 +1,196 @@
+import { Check, Copy, ExternalLink, Globe, Loader2, Lock, Unlock } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { updateEventStatus } from "@/api/events";
+import { fetchFormFields } from "@/api/formFields";
+import { fetchTicketsConfig } from "@/api/tickets";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { EventStatus, EventSummary } from "@/types/events";
+
+export function PublishPanel({
+  event,
+  onEventUpdated,
+}: {
+  event: EventSummary;
+  onEventUpdated: (updated: EventSummary) => void;
+}) {
+  const [formCount, setFormCount] = useState<number>(0);
+  const [ticketCount, setTicketCount] = useState<number>(0);
+  const [loadingChecks, setLoadingChecks] = useState(true);
+  const [updating, setUpdating] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLoadingChecks(true);
+    Promise.all([fetchFormFields(event.id), fetchTicketsConfig(event.id)])
+      .then(([fields, tickets]) => {
+        setFormCount(fields.length);
+        setTicketCount(tickets.categories.length);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingChecks(false));
+  }, [event.id]);
+
+  const publicUrl = `${window.location.origin}/event/${event.slug}`;
+
+  async function handleStatusChange(payload: {
+    status?: EventStatus;
+    registrations_open?: boolean;
+  }) {
+    setError(null);
+    setUpdating(true);
+    try {
+      const updated = await updateEventStatus(event.id, payload);
+      onEventUpdated(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update event status");
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  async function copyPublicLink() {
+    await navigator.clipboard.writeText(publicUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <CardTitle>Publish &amp; Public Link</CardTitle>
+              <CardDescription>
+                Make your event landing page live and share the public registration URL.
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge
+                variant={
+                  event.status === "published"
+                    ? "success"
+                    : event.status === "cancelled"
+                    ? "destructive"
+                    : "secondary"
+                }
+              >
+                {event.status}
+              </Badge>
+              {event.status === "published" && (
+                <Badge variant={event.registrations_open ? "success" : "warning"}>
+                  {event.registrations_open ? "Registrations Open" : "Registrations Closed"}
+                </Badge>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {error && (
+            <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+              {error}
+            </div>
+          )}
+
+          <div className="rounded-xl border bg-slate-50 p-4">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Public Event URL
+            </p>
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <code className="flex-1 overflow-x-auto rounded-md border bg-white px-3 py-2 text-sm text-slate-800">
+                {publicUrl}
+              </code>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={copyPublicLink}>
+                  {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                  {copied ? "Copied" : "Copy Link"}
+                </Button>
+                {event.status === "published" && (
+                  <Link to={`/event/${event.slug}`} target="_blank" rel="noreferrer">
+                    <Button type="button" size="sm">
+                      <ExternalLink className="h-4 w-4" />
+                      View Live
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border p-3">
+              <p className="text-xs text-muted-foreground">Landing Page</p>
+              <p className="mt-1 text-sm font-semibold text-emerald-700">Ready</p>
+            </div>
+            <div className="rounded-lg border p-3">
+              <p className="text-xs text-muted-foreground">Form Fields</p>
+              <p className="mt-1 text-sm font-semibold">
+                {loadingChecks ? "..." : `${formCount} field(s) configured`}
+              </p>
+            </div>
+            <div className="rounded-lg border p-3">
+              <p className="text-xs text-muted-foreground">Ticket Categories</p>
+              <p className="mt-1 text-sm font-semibold">
+                {loadingChecks ? "..." : `${ticketCount} tier(s) configured`}
+              </p>
+            </div>
+          </div>
+
+          {!loadingChecks && ticketCount === 0 && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+              Configure and save at least one ticket category in Step 4 before publishing.
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-3">
+            {event.status !== "published" ? (
+              <Button
+                type="button"
+                disabled={updating || ticketCount === 0}
+                onClick={() => handleStatusChange({ status: "published", registrations_open: true })}
+              >
+                {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
+                Publish Event
+              </Button>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={updating}
+                  onClick={() => handleStatusChange({ status: "draft" })}
+                >
+                  Unpublish to Draft
+                </Button>
+                <Button
+                  type="button"
+                  variant={event.registrations_open ? "destructive" : "default"}
+                  disabled={updating}
+                  onClick={() =>
+                    handleStatusChange({ registrations_open: !event.registrations_open })
+                  }
+                >
+                  {event.registrations_open ? (
+                    <>
+                      <Lock className="h-4 w-4" />
+                      Close Registrations
+                    </>
+                  ) : (
+                    <>
+                      <Unlock className="h-4 w-4" />
+                      Reopen Registrations
+                    </>
+                  )}
+                </Button>
+              </>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

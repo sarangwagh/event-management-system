@@ -9,6 +9,8 @@ import { createEvent, fetchEvent, updateEvent, uploadImage } from "@/api/events"
 import { AppShell } from "@/components/layout/AppShell";
 import { FormBuilder } from "@/components/builder/FormBuilder";
 import { LandingPageBuilder } from "@/components/builder/LandingPageBuilder";
+import { PublishPanel } from "@/components/builder/PublishPanel";
+import { TicketsBuilder } from "@/components/builder/TicketsBuilder";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -211,15 +213,17 @@ export function EventStudioPage() {
         <LandingPageBuilder event={eventData} />
       ) : activeTab === "form" && eventData ? (
         <FormBuilder event={eventData} />
-      ) : activeTab !== "details" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Next Builder Step</CardTitle>
-            <CardDescription>
-              Event details are saved. Remaining studio steps plug in as each module is built.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      ) : activeTab === "tickets" && eventData ? (
+        <TicketsBuilder
+          event={eventData}
+          onUpdated={() => {
+            if (eventId) {
+              fetchEvent(eventId).then(setEventData).catch(() => {});
+            }
+          }}
+        />
+      ) : activeTab === "publish" && eventData ? (
+        <PublishPanel event={eventData} onEventUpdated={setEventData} />
       ) : (
         <Card>
           <CardHeader>
