@@ -256,7 +256,7 @@ function renderSectionBody(
       return <p className={`text-sm ${mutedText}`}>Speaker lineup to be announced.</p>;
     }
     return (
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="event-grid-3">
         {items.map((speaker, idx) => {
           const avatar = resolveMediaUrl(speaker.image_url);
           const name = speaker.name || "Guest Speaker";
@@ -313,7 +313,7 @@ function renderSectionBody(
       return <p className={`text-sm ${mutedText}`}>Partner &amp; sponsor details coming soon.</p>;
     }
     return (
-      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+      <div className="event-grid-3">
         {items.map((sponsor, idx) => {
           const logo = resolveMediaUrl(sponsor.logo_url);
           return (
@@ -479,7 +479,9 @@ export function LandingPageRenderer({
 
   return (
     <div
-      className={`min-h-full ${fontClass} ${isDark ? "text-slate-100" : "text-slate-900"}`}
+      className={`event-page-container min-h-full ${fontClass} ${
+        isDark ? "text-slate-100" : "text-slate-900"
+      }`}
       style={{ backgroundColor: pageBg }}
     >
       {/* Sticky Event Navigation Bar */}
@@ -490,7 +492,7 @@ export function LandingPageRenderer({
         style={{ borderBottomColor: accentColor }}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <div className="flex min-w-0 max-w-xs items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             {brandLogo ? (
               <img
                 src={brandLogo}
@@ -516,7 +518,7 @@ export function LandingPageRenderer({
           </div>
 
           {enabledSections.length > 0 && (
-            <nav className="hidden items-center gap-1 lg:flex">
+            <nav className="event-nav-links shrink-0">
               {enabledSections.slice(0, 6).map((sec) => (
                 <a
                   key={sec.id}
@@ -580,9 +582,9 @@ export function LandingPageRenderer({
         )}
 
         <div className="relative mx-auto max-w-6xl px-4 py-12 text-white sm:px-6 sm:py-16">
-          <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
+          <div className="event-hero-grid">
             {/* Left Main Hero Copy & CTA */}
-            <div className="lg:col-span-7">
+            <div className="event-hero-left">
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider text-white shadow-sm"
@@ -655,7 +657,7 @@ export function LandingPageRenderer({
             </div>
 
             {/* Right Event Quick-Facts & Date Card */}
-            <div className="lg:col-span-5">
+            <div className="event-hero-right">
               <div className="rounded-2xl border border-white/20 bg-slate-950/60 p-5 text-white shadow-2xl backdrop-blur-md">
                 <div className="flex items-center gap-4 border-b border-white/15 pb-4">
                   <div className="w-16 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-white text-center text-slate-900 shadow-sm">
@@ -741,7 +743,7 @@ export function LandingPageRenderer({
             group.kind === "pair" ? (
               <div
                 key={`${group.left.id}-${group.right.id}`}
-                className="grid gap-6 md:grid-cols-2"
+                className="event-grid-2"
               >
                 {[group.left, group.right].map((section) => (
                   <section
@@ -798,7 +800,7 @@ export function LandingPageRenderer({
               <Ticket className="h-4 w-4 shrink-0" style={{ color: accentColor }} />
               <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Event Passes</h2>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="event-grid-3">
               {ticketCategories.map((cat, idx) => {
                 const soldOut = cat.remaining_seats <= 0;
                 return (

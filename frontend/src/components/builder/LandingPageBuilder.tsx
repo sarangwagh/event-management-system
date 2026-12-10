@@ -972,26 +972,28 @@ export const LandingPageBuilder = forwardRef<
               </div>
             </header>
 
-            <div className="flex-1 overflow-y-auto bg-slate-200/85 p-0 md:p-6">
-              <div
-                className={`mx-auto min-h-full overflow-x-clip bg-white shadow-2xl transition-all ${previewDevice === "mobile"
-                  ? "max-w-[390px] rounded-2xl border"
-                  : previewDevice === "tablet"
-                    ? "max-w-[768px] rounded-2xl border"
-                    : "w-full md:rounded-xl md:border"
-                  }`}
-              >
-                <LandingPageRenderer
-                  event={event}
-                  config={config}
-                  organizationName={organization?.name}
-                  organizationLogoUrl={organization?.logo_url}
-                  ticketCategories={previewTickets}
-                  isRegistrationOpen
-                  onRegisterClick={() => setShowPreviewRegisterModal(true)}
-                  registerLabel="Register Free"
-                  registerStatusText="Preview Mode"
-                />
+            <div className="flex-1 overflow-y-auto bg-slate-200/85">
+              <div className="min-h-full p-0 md:p-6">
+                <div
+                  className={`mx-auto min-h-full overflow-x-clip bg-white shadow-2xl transition-all ${previewDevice === "mobile"
+                    ? "max-w-[390px] rounded-2xl border"
+                    : previewDevice === "tablet"
+                      ? "max-w-[768px] rounded-2xl border"
+                      : "w-full md:rounded-xl md:border"
+                    }`}
+                >
+                  <LandingPageRenderer
+                    event={event}
+                    config={config}
+                    organizationName={organization?.name}
+                    organizationLogoUrl={organization?.logo_url}
+                    ticketCategories={previewTickets}
+                    isRegistrationOpen
+                    onRegisterClick={() => setShowPreviewRegisterModal(true)}
+                    registerLabel="Register Free"
+                    registerStatusText="Preview Mode"
+                  />
+                </div>
               </div>
             </div>
 
