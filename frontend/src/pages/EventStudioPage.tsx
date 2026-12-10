@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ImagePlus, Loader2, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { ApiError, resolveMediaUrl } from "@/api/client";
 import { createEvent, fetchEvent, updateEvent, uploadImage } from "@/api/events";
@@ -43,10 +43,17 @@ type StudioTab = "details" | "landing" | "form" | "tickets" | "publish";
 
 export function EventStudioPage() {
   const { eventId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isEditing = Boolean(eventId);
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState<StudioTab>("details");
+  const initialTabParam = searchParams.get("tab") as StudioTab | null;
+  const validTabs: StudioTab[] = ["details", "landing", "form", "tickets", "publish"];
+  const [activeTab, setActiveTab] = useState<StudioTab>(
+    isEditing && initialTabParam && validTabs.includes(initialTabParam)
+      ? initialTabParam
+      : "details"
+  );
   const [eventData, setEventData] = useState<EventSummary | null>(null);
   const [loading, setLoading] = useState<boolean>(isEditing);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
@@ -72,6 +79,13 @@ export function EventStudioPage() {
   });
 
   const selectedMode = watch("mode");
+
+  useEffect(() => {
+    const tabParam = searchParams.get("tab") as StudioTab | null;
+    if (isEditing && tabParam && validTabs.includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [isEditing, searchParams]);
 
   useEffect(() => {
     if (!eventId) return;
@@ -138,7 +152,7 @@ export function EventStudioPage() {
         setSavedNotice("Event details saved.");
       } else {
         const created = await createEvent(payload);
-        navigate(`/events/${created.id}/edit`, { replace: true });
+        navigate(`/events/${created.id}/edit?tab=landing`, { replace: true });
       }
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : "Unable to save event.");
@@ -190,7 +204,12 @@ export function EventStudioPage() {
             key={tab.id}
             type="button"
             disabled={!tab.enabled}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => {
+              setActiveTab(tab.id);
+              if (isEditing) {
+                setSearchParams({ tab: tab.id }, { replace: true });
+              }
+            }}
             className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               activeTab === tab.id
                 ? "bg-primary text-primary-foreground"
