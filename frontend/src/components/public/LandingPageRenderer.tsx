@@ -34,6 +34,16 @@ const FONT_CLASS_MAP: Record<FontFamilyOption, string> = {
   mono: "font-mono",
 };
 
+const NAV_LABEL_BY_TYPE: Record<LandingSection["type"], string> = {
+  about: "About",
+  schedule: "Schedule",
+  speakers: "Speakers",
+  sponsors: "Sponsors",
+  venue: "Venue",
+  faqs: "FAQs",
+  contact: "Contact",
+};
+
 interface LandingPageRendererProps {
   event: EventSummary;
   config: LandingPageConfig;
@@ -470,17 +480,17 @@ export function LandingPageRenderer({
   return (
     <div
       className={`min-h-full ${fontClass} ${isDark ? "text-slate-100" : "text-slate-900"}`}
-      style={{ backgroundColor: pageBg, borderTop: `4px solid ${accentColor}` }}
+      style={{ backgroundColor: pageBg }}
     >
       {/* Sticky Event Navigation Bar */}
       <header
         className={`sticky top-0 z-30 border-b-2 px-4 py-3 backdrop-blur-md sm:px-6 ${
-          isDark ? "bg-slate-950/85" : "bg-white/90"
+          isDark ? "bg-slate-950/85" : "bg-white/95"
         }`}
         style={{ borderBottomColor: accentColor }}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 max-w-xs items-center gap-3">
             {brandLogo ? (
               <img
                 src={brandLogo}
@@ -506,24 +516,24 @@ export function LandingPageRenderer({
           </div>
 
           {enabledSections.length > 0 && (
-            <nav className="hidden items-center gap-1 overflow-x-auto lg:flex">
-              {enabledSections.slice(0, 5).map((sec) => (
+            <nav className="hidden items-center gap-1 lg:flex">
+              {enabledSections.slice(0, 6).map((sec) => (
                 <a
                   key={sec.id}
                   href={`#section-${sec.id}`}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                     isDark
                       ? "text-slate-300 hover:bg-slate-800 hover:text-white"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
-                  {sec.title}
+                  {NAV_LABEL_BY_TYPE[sec.type]}
                 </a>
               ))}
               {ticketCategories.length > 0 && (
                 <a
                   href="#event-passes"
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                     isDark
                       ? "text-slate-300 hover:bg-slate-800 hover:text-white"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
