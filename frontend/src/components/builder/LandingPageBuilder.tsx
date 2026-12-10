@@ -2,10 +2,12 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  Check,
   Eye,
   EyeOff,
   GripVertical,
   ImagePlus,
+  LayoutTemplate,
   Loader2,
   Monitor,
   Plus,
@@ -45,10 +47,33 @@ import type {
   LandingPageConfig,
   LandingSection,
   LandingSectionType,
+  LandingTemplateId,
   ScheduleItem,
   SpeakerItem,
   SponsorItem,
 } from "@/types/landing";
+
+const TEMPLATE_OPTIONS: {
+  id: LandingTemplateId;
+  name: string;
+  tagline: string;
+}[] = [
+  {
+    id: "classic",
+    name: "Conference Showcase",
+    tagline: "Split hero + schedule timeline",
+  },
+  {
+    id: "spotlight",
+    name: "Festival Spotlight",
+    tagline: "Centered stage + overlapping info dock",
+  },
+  {
+    id: "editorial",
+    name: "Editorial Dossier",
+    tagline: "Framed poster + sticky sidebar feed",
+  },
+];
 
 const SECTION_CATALOG: { type: LandingSectionType; label: string }[] = [
   { type: "about", label: "About the Event" },
@@ -551,8 +576,123 @@ export const LandingPageBuilder = forwardRef<
       <AlertBanner variant="success" message={notice} onDismiss={() => setNotice(null)} />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Left column: Hero & Appearance */}
+        {/* Left column: Template, Hero & Appearance */}
         <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <LayoutTemplate className="h-4 w-4 text-primary" />
+                <CardTitle className="text-base">Page Layout Template</CardTitle>
+              </div>
+              <CardDescription>
+                Pick a distinct structural layout; all your theme colors and sections adapt automatically.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-3">
+              {TEMPLATE_OPTIONS.map((tpl) => {
+                const isSelected = (config.template_id || "classic") === tpl.id;
+                const pCol = config.theme_config.primary_color || "#2563eb";
+                const aCol = config.theme_config.accent_color || "#0f172a";
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => setConfig({ ...config, template_id: tpl.id })}
+                    className={`group relative flex flex-col overflow-hidden rounded-xl border p-2.5 text-left transition-all ${
+                      isSelected
+                        ? "border-primary bg-primary/5 ring-2 ring-primary/25"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    {/* Miniature Template Wireframe */}
+                    <div className="mb-2.5 h-20 w-full overflow-hidden rounded-lg border border-slate-200/80 bg-slate-50 p-1.5">
+                      {tpl.id === "classic" && (
+                        <div className="flex h-full flex-col gap-1">
+                          <div className="flex items-center justify-between gap-1 rounded bg-white px-1.5 py-1 shadow-2xs">
+                            <div className="h-1.5 w-8 rounded-full bg-slate-300" />
+                            <div className="h-2 w-4 rounded-full" style={{ backgroundColor: pCol }} />
+                          </div>
+                          <div className="grid flex-1 grid-cols-12 gap-1">
+                            <div
+                              className="col-span-7 flex flex-col justify-center gap-1 rounded p-1.5"
+                              style={{ background: `linear-gradient(135deg, ${pCol}, ${aCol})` }}
+                            >
+                              <div className="h-1.5 w-10 rounded bg-white/90" />
+                              <div className="h-1 w-7 rounded bg-white/60" />
+                            </div>
+                            <div className="col-span-5 flex flex-col justify-center gap-1 rounded border bg-white p-1">
+                              <div className="h-1.5 w-full rounded bg-slate-200" />
+                              <div className="h-1.5 w-4/5 rounded bg-slate-200" />
+                              <div className="h-1.5 w-full rounded" style={{ backgroundColor: aCol }} />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {tpl.id === "spotlight" && (
+                        <div className="flex h-full flex-col">
+                          <div
+                            className="flex flex-1 flex-col items-center justify-center gap-1 rounded-t px-2 py-1"
+                            style={{ background: `radial-gradient(circle, ${pCol}, ${aCol})` }}
+                          >
+                            <div className="h-1.5 w-12 rounded-full bg-white/30" />
+                            <div className="h-2 w-16 rounded bg-white/95" />
+                            <div className="h-2 w-8 rounded-full bg-white" />
+                          </div>
+                          <div className="-mt-1.5 grid grid-cols-4 gap-1 px-1">
+                            {[0, 1, 2, 3].map((k) => (
+                              <div key={k} className="h-3.5 rounded border bg-white shadow-2xs" />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {tpl.id === "editorial" && (
+                        <div className="flex h-full flex-col gap-1">
+                          <div className="grid grid-cols-12 gap-1 border-b border-slate-200 pb-1">
+                            <div className="col-span-7 flex flex-col justify-center gap-1 px-1">
+                              <div className="h-1.5 w-10 rounded bg-slate-800" />
+                              <div className="h-1 w-8 rounded bg-slate-400" />
+                            </div>
+                            <div
+                              className="col-span-5 h-6 rounded"
+                              style={{ background: `linear-gradient(135deg, ${pCol}, ${aCol})` }}
+                            />
+                          </div>
+                          <div className="grid flex-1 grid-cols-12 gap-1">
+                            <div className="col-span-4 rounded border bg-white p-1">
+                              <div className="h-1.5 w-full rounded" style={{ backgroundColor: pCol }} />
+                              <div className="mt-1 h-1 w-4/5 rounded bg-slate-200" />
+                            </div>
+                            <div className="col-span-8 flex flex-col gap-1 px-1">
+                              <div className="h-1.5 w-full border-b border-slate-300" />
+                              <div className="h-1.5 w-5/6 rounded bg-slate-200" />
+                              <div className="h-1.5 w-full border-b border-slate-300" />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-start justify-between gap-1">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">{tpl.name}</p>
+                        <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                          {tpl.tagline}
+                        </p>
+                      </div>
+                      {isSelected && (
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                          <Check className="h-2.5 w-2.5" />
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Hero Headings &amp; Highlights</CardTitle>
@@ -981,7 +1121,33 @@ export const LandingPageBuilder = forwardRef<
                 </Badge>
               </div>
 
-              <div className="hidden items-center gap-1 rounded-lg border bg-slate-100 p-1 md:flex">
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Live Template Switcher in Preview Modal */}
+                <div className="inline-flex items-center gap-1 rounded-lg border bg-slate-100 p-1">
+                  {TEMPLATE_OPTIONS.map((tpl) => {
+                    const active = (config.template_id || "classic") === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => setConfig({ ...config, template_id: tpl.id })}
+                        className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                          active
+                            ? "bg-primary text-primary-foreground shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        {tpl.id === "classic"
+                          ? "Classic"
+                          : tpl.id === "spotlight"
+                            ? "Spotlight"
+                            : "Editorial"}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden items-center gap-1 rounded-lg border bg-slate-100 p-1 md:flex">
                 <button
                   type="button"
                   onClick={() => setPreviewDevice("desktop")}
@@ -1015,6 +1181,7 @@ export const LandingPageBuilder = forwardRef<
                   <Smartphone className="h-3.5 w-3.5" />
                   Mobile
                 </button>
+              </div>
               </div>
 
               <div className="flex items-center gap-2">

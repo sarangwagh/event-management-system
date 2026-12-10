@@ -179,7 +179,7 @@ class LandingSection(BaseModel):
 class LandingPageUpdate(BaseModel):
     """Payload to update an event's no-code landing page configuration."""
 
-    template_id: str = Field(default="classic", max_length=50)
+    template_id: Literal["classic", "spotlight", "editorial"] = "classic"
     headline: str = Field(min_length=2, max_length=250)
     subheadline: str | None = Field(default=None, max_length=500)
     highlights: list[str] = Field(default_factory=list, max_length=20)

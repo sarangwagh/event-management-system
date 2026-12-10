@@ -7,6 +7,7 @@ export type LandingSectionType =
   | "faqs"
   | "contact";
 
+export type LandingTemplateId = "classic" | "spotlight" | "editorial";
 export type FontFamilyOption = "inter" | "serif" | "mono" | "poppins";
 export type AppearanceOption = "light" | "soft" | "dark";
 
@@ -54,7 +55,7 @@ export interface LandingSection {
 export interface LandingPageConfig {
   id?: number;
   event_id?: number;
-  template_id: string;
+  template_id: LandingTemplateId | string;
   headline: string;
   subheadline: string | null;
   highlights: string[];

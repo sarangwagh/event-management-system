@@ -106,7 +106,23 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
         ).json()
         ev_id, slug = ev["id"], ev["slug"]
 
-        # 2. LandingPage validations: whitespace headline, blank section title, unsafe URL
+        # 2. LandingPage validations: unknown template, whitespace headline, blank section title, unsafe URL
+        assert (
+            client.put(
+                f"/api/events/{ev_id}/landing-page",
+                json={"template_id": "unknown-tpl", "headline": "Summit", "sections": []},
+                headers=headers,
+            ).status_code
+            == 422
+        )
+        for valid_tpl in ("spotlight", "editorial"):
+            ok_tpl = client.put(
+                f"/api/events/{ev_id}/landing-page",
+                json={"template_id": valid_tpl, "headline": "Summit", "sections": []},
+                headers=headers,
+            )
+            assert ok_tpl.status_code == 200
+            assert ok_tpl.json()["template_id"] == valid_tpl
         assert (
             client.put(
                 f"/api/events/{ev_id}/landing-page",
