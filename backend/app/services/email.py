@@ -263,6 +263,12 @@ async def send_registration_confirmation_email(
         )
         return
 
+    if settings.EMAIL_FROM.strip().lower().endswith(".local"):
+        logger.warning(
+            "EMAIL_FROM=%r uses a .local address; relays like Brevo require a verified sender address to deliver mail.",
+            settings.EMAIL_FROM,
+        )
+
     msg = EmailMessage()
     msg["From"] = formataddr((safe_org, settings.EMAIL_FROM))
     msg["To"] = to_email
@@ -290,8 +296,9 @@ async def send_registration_confirmation_email(
     try:
         use_tls = settings.SMTP_PORT == 465
         start_tls = True if settings.SMTP_PORT == 587 else None
-        await aiosmtplib.send(
+        result = await aiosmtplib.send(
             msg,
+            sender=settings.EMAIL_FROM,
             hostname=settings.SMTP_HOST,
             port=settings.SMTP_PORT,
             username=settings.SMTP_USER or None,
@@ -299,6 +306,17 @@ async def send_registration_confirmation_email(
             start_tls=start_tls,
             use_tls=use_tls,
         )
+        errors, server_response = result if isinstance(result, tuple) and len(result) == 2 else ({}, "OK")
+        if errors:
+            logger.warning("SMTP reported recipient errors for %s: %s", to_email, errors)
+        else:
+            logger.info(
+                "Confirmation email queued via %s (from=%s, to=%s): %s",
+                settings.SMTP_HOST,
+                settings.EMAIL_FROM,
+                to_email,
+                server_response,
+            )
     except Exception:
         # Never crash or roll back a confirmed registration if external SMTP has transient errors.
         logger.exception("Failed to send confirmation email to %s", to_email)
