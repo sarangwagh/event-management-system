@@ -67,13 +67,68 @@ export function PublishPanel({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 shadow-sm">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Preview &amp; Publish Event</h2>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Make your event landing page live and share the public registration URL.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {event.status === "published" && (
+            <Link to={`/event/${event.slug}`} target="_blank" rel="noreferrer">
+              <Button type="button" variant="outline">
+                <ExternalLink className="h-4 w-4" />
+                View Live
+              </Button>
+            </Link>
+          )}
+          <Link to={`/events/${event.id}/manage`}>
+            <Button type="button" variant="outline">
+              Manage Event
+            </Button>
+          </Link>
+          {event.status !== "published" ? (
+            <Button
+              type="button"
+              disabled={updating || ticketCount === 0}
+              onClick={() => handleStatusChange({ status: "published", registrations_open: true })}
+            >
+              {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
+              Publish Event
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant={event.registrations_open ? "destructive" : "default"}
+              disabled={updating}
+              onClick={() =>
+                handleStatusChange({ registrations_open: !event.registrations_open })
+              }
+            >
+              {event.registrations_open ? (
+                <>
+                  <Lock className="h-4 w-4" />
+                  Close Registrations
+                </>
+              ) : (
+                <>
+                  <Unlock className="h-4 w-4" />
+                  Reopen Registrations
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+      </div>
+
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>Publish &amp; Public Link</CardTitle>
+              <CardTitle className="text-base">Publish Readiness &amp; Status</CardTitle>
               <CardDescription>
-                Make your event landing page live and share the public registration URL.
+                Review setup status, shareable URL, and registration controls.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">

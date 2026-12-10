@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ArrowRight, ExternalLink, ImagePlus, Loader2, Save, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Save, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { z } from "zod";
@@ -14,12 +14,11 @@ import { PublishPanel } from "@/components/builder/PublishPanel";
 import { TicketsBuilder } from "@/components/builder/TicketsBuilder";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { EventSummary } from "@/types/events";
-import type { StudioStepHandle } from "@/types/studio";
 
 const TIME_RE = /^\d{2}:\d{2}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -119,9 +118,6 @@ export function EventStudioPage() {
   const [uploadingField, setUploadingField] = useState<"banner" | "logo" | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
-  const [topActionSaving, setTopActionSaving] = useState<boolean>(false);
-
-  const stepRef = useRef<StudioStepHandle | null>(null);
 
   const {
     register,
@@ -256,31 +252,6 @@ export function EventStudioPage() {
     }
   }
 
-  async function handleTopSaveAndNext() {
-    if (activeTab === "details") {
-      await handleSubmit((vals) => onSubmitDetails(vals, true))();
-      return;
-    }
-
-    const nextMap: Partial<Record<StudioTab, StudioTab>> = {
-      landing: "form",
-      form: "tickets",
-      tickets: "publish",
-    };
-    const nextTab = nextMap[activeTab];
-    if (!nextTab || !stepRef.current) return;
-
-    setTopActionSaving(true);
-    try {
-      const ok = await stepRef.current.save();
-      if (ok) {
-        goToTab(nextTab);
-      }
-    } finally {
-      setTopActionSaving(false);
-    }
-  }
-
   const tabs: { id: StudioTab; label: string; enabled: boolean }[] = [
     { id: "details", label: "1. Details & Media", enabled: true },
     { id: "landing", label: "2. Landing Page", enabled: isEditing },
@@ -313,73 +284,24 @@ export function EventStudioPage() {
         </div>
       </div>
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <div className="flex flex-wrap gap-2">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              disabled={!tab.enabled}
-              onClick={() => goToTab(tab.id)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                activeTab === tab.id
-                  ? "bg-primary text-primary-foreground"
-                  : tab.enabled
-                  ? "bg-white text-slate-700 hover:bg-slate-100 border"
-                  : "cursor-not-allowed bg-slate-100 text-slate-400"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="ml-auto flex items-center gap-2">
-          {activeTab !== "publish" ? (
-            <Button
-              type="button"
-              size="sm"
-              disabled={
-                loading ||
-                isSubmitting ||
-                topActionSaving ||
-                uploadingField !== null
-              }
-              onClick={() => void handleTopSaveAndNext()}
-            >
-              {isSubmitting || topActionSaving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                <>
-                  {isEditing ? "Save & Next" : "Create & Next"}
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </Button>
-          ) : (
-            eventData && (
-              <>
-                {eventData.status === "published" && (
-                  <Link to={`/event/${eventData.slug}`} target="_blank" rel="noreferrer">
-                    <Button type="button" variant="outline" size="sm">
-                      <ExternalLink className="h-4 w-4" />
-                      Public Page
-                    </Button>
-                  </Link>
-                )}
-                <Link to={`/events/${eventData.id}/manage`}>
-                  <Button type="button" size="sm">
-                    Manage Event
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-              </>
-            )
-          )}
-        </div>
+      <div className="mb-6 flex flex-wrap gap-2 border-b pb-3">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            disabled={!tab.enabled}
+            onClick={() => goToTab(tab.id)}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              activeTab === tab.id
+                ? "bg-primary text-primary-foreground"
+                : tab.enabled
+                ? "bg-white text-slate-700 hover:bg-slate-100 border"
+                : "cursor-not-allowed bg-slate-100 text-slate-400"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {loading ? (
@@ -389,19 +311,16 @@ export function EventStudioPage() {
         </div>
       ) : activeTab === "landing" && eventData ? (
         <LandingPageBuilder
-          ref={stepRef}
           event={eventData}
           onSaveAndNext={() => goToTab("form")}
         />
       ) : activeTab === "form" && eventData ? (
         <FormBuilder
-          ref={stepRef}
           event={eventData}
           onSaveAndNext={() => goToTab("tickets")}
         />
       ) : activeTab === "tickets" && eventData ? (
         <TicketsBuilder
-          ref={stepRef}
           event={eventData}
           onUpdated={() => {
             if (eventId) {
@@ -413,14 +332,68 @@ export function EventStudioPage() {
       ) : activeTab === "publish" && eventData ? (
         <PublishPanel event={eventData} onEventUpdated={setEventData} />
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Event Details &amp; Media</CardTitle>
-            <CardDescription>
-              Provide core information, schedule, venue, organizer details, and event visuals.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 shadow-sm">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">Event Details &amp; Media</h2>
+              <p className="text-xs text-muted-foreground sm:text-sm">
+                Provide core information, schedule, venue, organizer details, and event visuals.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {isEditing ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSubmitting || uploadingField !== null}
+                    onClick={() => void handleSubmit((vals) => onSubmitDetails(vals, false))()}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <Save className="h-4 w-4" />
+                        Save Details
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={isSubmitting || uploadingField !== null}
+                    onClick={() => void handleSubmit((vals) => onSubmitDetails(vals, true))()}
+                  >
+                    Save &amp; Next
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  disabled={isSubmitting || uploadingField !== null}
+                  onClick={() => void handleSubmit((vals) => onSubmitDetails(vals, true))()}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Creating...
+                    </>
+                  ) : (
+                    <>
+                      Create Event &amp; Next
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <Card>
+            <CardContent className="pt-6">
             <form
               onSubmit={handleSubmit((vals) => onSubmitDetails(vals, false))}
               className="space-y-5"
@@ -718,6 +691,7 @@ export function EventStudioPage() {
             </form>
           </CardContent>
         </Card>
+        </div>
       )}
     </AppShell>
   );
