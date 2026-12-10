@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 import io
 import pathlib
 import uuid
@@ -194,7 +195,7 @@ def test_login_logout_revocation_and_full_tenant_isolation() -> None:
             f"/api/events/{ev_id}/tickets",
             json={
                 "max_capacity": 50,
-                "reg_start_at": "2026-12-01T00:00:00Z",
+                "reg_start_at": (datetime.now(UTC) - timedelta(minutes=30)).isoformat(),
                 "reg_end_at": "2027-08-09T23:59:00Z",
                 "categories": [{"name": "General", "quantity": 50}],
             },
@@ -279,7 +280,7 @@ def test_login_logout_revocation_and_full_tenant_isolation() -> None:
                 f"/api/events/{ev_id}/tickets",
                 json={
                     "max_capacity": 10,
-                    "reg_start_at": "2026-12-01T00:00:00Z",
+                    "reg_start_at": (datetime.now(UTC) - timedelta(minutes=30)).isoformat(),
                     "reg_end_at": "2027-08-09T23:59:00Z",
                     "categories": [{"name": "Hack", "quantity": 10}],
                 },

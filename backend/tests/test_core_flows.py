@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 import io
 import pathlib
 import uuid
@@ -143,7 +143,7 @@ def test_core_end_to_end_and_isolation() -> None:
             f"/api/events/{ev_id}/tickets",
             json={
                 "max_capacity": 2,
-                "reg_start_at": "2026-12-01T00:00:00Z",
+                "reg_start_at": (datetime.now(UTC) - timedelta(minutes=30)).isoformat(),
                 "reg_end_at": "2027-07-14T23:59:00Z",
                 "categories": [
                     {"name": "General", "quantity": 1},
@@ -158,7 +158,7 @@ def test_core_end_to_end_and_isolation() -> None:
             f"/api/events/{ev_id}/tickets",
             json={
                 "max_capacity": 2,
-                "reg_start_at": "2026-12-01T00:00:00Z",
+                "reg_start_at": (datetime.now(UTC) - timedelta(minutes=30)).isoformat(),
                 "reg_end_at": "2027-07-14T23:59:00Z",
                 "categories": [
                     {"name": "General", "quantity": 1},

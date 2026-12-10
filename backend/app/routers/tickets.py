@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -83,6 +85,16 @@ def update_tickets_config(
         if payload.reg_end_at.tzinfo is None
         else payload.reg_end_at.astimezone(event_start_local.tzinfo)
     )
+    existing_reg_start_local = (
+        event.reg_start_at.replace(tzinfo=event_start_local.tzinfo)
+        if event.reg_start_at.tzinfo is None
+        else event.reg_start_at.astimezone(event_start_local.tzinfo)
+    )
+    if reg_start_local.date() < date.today() and reg_start_local.date() != existing_reg_start_local.date():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Registration open date cannot be in the past.",
+        )
     if reg_start_local >= event_start_local:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

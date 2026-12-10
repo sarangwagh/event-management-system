@@ -255,6 +255,17 @@ def create_event(
     now_utc = datetime.now(UTC)
     reg_start = payload.reg_start_at or now_utc
     event_start_local = get_event_start_local(payload.event_date, payload.start_time)
+    if payload.reg_start_at is not None:
+        reg_start_local = (
+            reg_start.replace(tzinfo=event_start_local.tzinfo)
+            if reg_start.tzinfo is None
+            else reg_start.astimezone(event_start_local.tzinfo)
+        )
+        if reg_start_local.date() < date.today():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Registration open date cannot be in the past.",
+            )
     event_start_utc = event_start_local.astimezone(UTC)
     default_reg_end = (
         event_start_utc if event_start_utc > reg_start else now_utc + timedelta(days=365)
@@ -397,9 +408,29 @@ def update_event(
     event.banner_url = payload.banner_url
     event.logo_url = payload.logo_url
 
+    prev_reg_start = event.reg_start_at
     if payload.max_capacity is not None:
         event.max_capacity = payload.max_capacity
     if payload.reg_start_at is not None:
+        local_tz = get_event_start_local(event.event_date, event.start_time).tzinfo
+        new_reg_start_local = (
+            payload.reg_start_at.replace(tzinfo=local_tz)
+            if payload.reg_start_at.tzinfo is None
+            else payload.reg_start_at.astimezone(local_tz)
+        )
+        prev_reg_start_local = (
+            prev_reg_start.replace(tzinfo=local_tz)
+            if prev_reg_start.tzinfo is None
+            else prev_reg_start.astimezone(local_tz)
+        )
+        if (
+            new_reg_start_local.date() < date.today()
+            and new_reg_start_local.date() != prev_reg_start_local.date()
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Registration open date cannot be in the past.",
+            )
         event.reg_start_at = payload.reg_start_at
     if payload.reg_end_at is not None:
         event.reg_end_at = payload.reg_end_at

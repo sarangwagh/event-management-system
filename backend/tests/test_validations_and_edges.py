@@ -352,6 +352,23 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
             ).status_code
             == 422
         )
+        # Registration opens date cannot be in the past (< today)
+        assert (
+            client.put(
+                f"/api/events/{ev_id}/tickets",
+                json={
+                    "max_capacity": 10,
+                    "reg_start_at": (now_utc - timedelta(days=2)).isoformat(),
+                    "reg_end_at": (now_utc + timedelta(days=10)).isoformat(),
+                    "categories": [
+                        {"name": "General", "quantity": 5},
+                        {"name": "VIP", "quantity": 5},
+                    ],
+                },
+                headers=headers,
+            ).status_code
+            == 422
+        )
         # Registration opens must be before event start date & time
         assert (
             client.put(
@@ -468,12 +485,17 @@ def test_event_landing_form_ticket_and_registration_validations() -> None:
         )
 
         # Expired registration window blocks registration
+        today_start_local = datetime.combine(date.today(), time(0, 0), tzinfo=datetime.now().astimezone().tzinfo)
+        expired_end_utc = now_utc - timedelta(minutes=2)
+        if expired_end_utc <= today_start_local.astimezone(UTC):
+            # Around midnight, advance end slightly past today 00:00 then simulate past
+            expired_end_utc = today_start_local.astimezone(UTC) + timedelta(seconds=1)
         client.put(
             f"/api/events/{ev_id}/tickets",
             json={
                 "max_capacity": 10,
-                "reg_start_at": (now_utc - timedelta(days=10)).isoformat(),
-                "reg_end_at": (now_utc - timedelta(minutes=5)).isoformat(),
+                "reg_start_at": today_start_local.astimezone(UTC).isoformat(),
+                "reg_end_at": expired_end_utc.isoformat(),
                 "categories": [
                     {"id": gen_id, "name": "General", "quantity": 5},
                     {"id": vip_id, "name": "VIP", "quantity": 5},

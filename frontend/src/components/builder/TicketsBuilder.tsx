@@ -20,6 +20,12 @@ function toDateTimeLocal(isoString: string): string {
   )}:${pad(date.getMinutes())}`;
 }
 
+function getTodayStartLocalStr(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T00:00`;
+}
+
 export const TicketsBuilder = forwardRef<
   StudioStepHandle,
   {
@@ -31,6 +37,7 @@ export const TicketsBuilder = forwardRef<
   const [config, setConfig] = useState<TicketsConfig | null>(null);
   const [maxCapacity, setMaxCapacity] = useState<number>(event.max_capacity);
   const [regStartLocal, setRegStartLocal] = useState<string>("");
+  const [originalRegStartLocal, setOriginalRegStartLocal] = useState<string>("");
   const [regEndLocal, setRegEndLocal] = useState<string>("");
   const [categories, setCategories] = useState<TicketCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,6 +75,12 @@ export const TicketsBuilder = forwardRef<
   }
 
   const eventStartLocalStr = `${event.event_date}T${event.start_time.slice(0, 5)}`;
+  const todayStartLocalStr = getTodayStartLocalStr();
+  const todayDateStr = todayStartLocalStr.slice(0, 10);
+  const minRegStartLocalStr =
+    originalRegStartLocal && originalRegStartLocal.slice(0, 10) < todayDateStr
+      ? `${originalRegStartLocal.slice(0, 10)}T00:00`
+      : todayStartLocalStr;
 
   function validateWindowDates(startVal: string, endVal: string): {
     startErr: string | null;
@@ -88,6 +101,13 @@ export const TicketsBuilder = forwardRef<
       ? "Enter a valid close date."
       : null;
 
+    if (
+      !startErr &&
+      startVal.slice(0, 10) < todayDateStr &&
+      (!originalRegStartLocal || startVal.slice(0, 10) !== originalRegStartLocal.slice(0, 10))
+    ) {
+      startErr = "Registration open date cannot be in the past.";
+    }
     if (!startErr && startDate && !Number.isNaN(eventStartDate.getTime()) && startDate >= eventStartDate) {
       startErr = `Must be before event start (${event.event_date} ${event.start_time.slice(0, 5)}).`;
     }
@@ -134,7 +154,9 @@ export const TicketsBuilder = forwardRef<
       .then((data) => {
         setConfig(data);
         setMaxCapacity(data.max_capacity);
-        setRegStartLocal(toDateTimeLocal(data.reg_start_at));
+        const startLocal = toDateTimeLocal(data.reg_start_at);
+        setRegStartLocal(startLocal);
+        setOriginalRegStartLocal(startLocal);
         setRegEndLocal(toDateTimeLocal(data.reg_end_at));
         const loaded =
           data.categories.length > 0
@@ -237,7 +259,9 @@ export const TicketsBuilder = forwardRef<
       });
       setConfig(updated);
       setMaxCapacity(updated.max_capacity);
-      setRegStartLocal(toDateTimeLocal(updated.reg_start_at));
+      const savedStartLocal = toDateTimeLocal(updated.reg_start_at);
+      setRegStartLocal(savedStartLocal);
+      setOriginalRegStartLocal(savedStartLocal);
       setRegEndLocal(toDateTimeLocal(updated.reg_end_at));
       setCategories(updated.categories);
       setNotice("Ticket categories and registration limits saved.");
@@ -359,6 +383,7 @@ export const TicketsBuilder = forwardRef<
             <Input
               id="reg-start"
               type="datetime-local"
+              min={minRegStartLocalStr}
               max={eventStartLocalStr}
               value={regStartLocal}
               aria-invalid={Boolean(fieldErrors.regStart)}
