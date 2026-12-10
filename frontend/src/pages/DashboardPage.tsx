@@ -79,13 +79,15 @@ function EventCard({ event }: { event: EventSummary }) {
     <div className="group overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-all hover:border-slate-300 hover:shadow-md">
       <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start">
         {banner ? (
-          <img
-            src={banner}
-            alt={event.name}
-            className="h-36 w-full shrink-0 rounded-xl border object-cover sm:h-24 sm:w-32"
-          />
+          <div className="flex h-36 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50 p-1.5 sm:h-24 sm:w-36">
+            <img
+              src={banner}
+              alt={event.name}
+              className="h-full w-full rounded-lg object-contain"
+            />
+          </div>
         ) : (
-          <div className="flex h-24 w-full shrink-0 items-center justify-center rounded-xl border bg-gradient-to-br from-slate-100 via-slate-50 to-indigo-50 text-slate-400 sm:w-32">
+          <div className="flex h-24 w-full shrink-0 items-center justify-center rounded-xl border bg-gradient-to-br from-slate-100 via-slate-50 to-indigo-50 text-slate-400 sm:w-36">
             <Calendar className="h-6 w-6" />
           </div>
         )}
@@ -422,7 +424,7 @@ export function DashboardPage() {
           <RegistrationsChart data={stats?.registration_trend ?? []} />
 
           {/* Events + Recent Registrations Grid */}
-          <div className="grid gap-6 xl:grid-cols-3">
+          <div className="grid items-start gap-6 xl:grid-cols-3">
             <div className="space-y-4 xl:col-span-2">
               <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs md:flex-row md:items-center md:justify-between">
                 <div className="flex w-full rounded-xl border bg-slate-50 p-1 md:inline-flex md:w-auto">
@@ -456,7 +458,7 @@ export function DashboardPage() {
                     <Input
                       value={eventSearch}
                       onChange={(e) => setEventSearch(e.target.value)}
-                      placeholder="Filter by title, venue..."
+                      placeholder="Search events..."
                       className="h-9 pl-8 text-xs"
                     />
                   </div>
@@ -531,51 +533,55 @@ export function DashboardPage() {
                       </p>
                     </div>
                   ) : (
-                    <div className="space-y-3">
+                    <div className="max-h-[460px] space-y-2.5 overflow-y-auto pr-1">
                       {stats.recent_registrations.map((reg) => (
                         <div
                           key={reg.id}
-                          className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3 transition-colors hover:bg-slate-50"
+                          className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 transition-colors hover:border-slate-200 hover:bg-white"
                         >
-                          <div className="flex min-w-0 items-start gap-2.5">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-bold text-white shadow-2xs">
+                          <div className="flex items-start gap-2.5">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-bold text-white shadow-2xs">
                               {getInitials(reg.participant_name)}
                             </div>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-slate-900">
-                                {reg.participant_name}
-                              </p>
-                              <p className="truncate text-xs text-muted-foreground">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="truncate text-sm font-semibold text-slate-900">
+                                  {reg.participant_name}
+                                </p>
+                                <Badge
+                                  variant="outline"
+                                  className="shrink-0 bg-white font-mono text-[10px]"
+                                >
+                                  {reg.registration_code}
+                                </Badge>
+                              </div>
+                              <p className="mt-0.5 truncate text-xs text-muted-foreground">
                                 {reg.participant_email}
                               </p>
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
-                                <span className="truncate max-w-[140px] font-medium text-slate-700">
-                                  {reg.event_name}
-                                </span>
-                                <span>·</span>
-                                <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 shadow-2xs">
-                                  {reg.ticket_category_name}
-                                </span>
-                                {reg.created_at && (
-                                  <span className="text-muted-foreground">
-                                    · {formatTimestamp(reg.created_at)}
+                              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200/60 pt-1.5 text-[11px] text-slate-600">
+                                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                  <span className="truncate max-w-[140px] font-medium text-slate-700">
+                                    {reg.event_name}
                                   </span>
-                                )}
+                                  <span>·</span>
+                                  <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-700 shadow-2xs">
+                                    {reg.ticket_category_name}
+                                  </span>
+                                  {reg.created_at && (
+                                    <span className="text-muted-foreground">
+                                      · {formatTimestamp(reg.created_at)}
+                                    </span>
+                                  )}
+                                </div>
+                                <Link
+                                  to={`/events/${reg.event_id}/manage`}
+                                  className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-primary hover:underline"
+                                >
+                                  Manage
+                                  <ArrowUpRight className="h-3 w-3" />
+                                </Link>
                               </div>
                             </div>
-                          </div>
-
-                          <div className="flex shrink-0 flex-col items-end gap-1.5">
-                            <Badge variant="outline" className="bg-white font-mono text-[10px]">
-                              {reg.registration_code}
-                            </Badge>
-                            <Link
-                              to={`/events/${reg.event_id}/manage`}
-                              className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
-                            >
-                              Manage
-                              <ArrowUpRight className="h-3 w-3" />
-                            </Link>
                           </div>
                         </div>
                       ))}
