@@ -40,6 +40,7 @@ export function DynamicFormFields({
               <Input
                 id={`field-${field.field_key}`}
                 type="text"
+                maxLength={500}
                 disabled={disabled}
                 aria-invalid={Boolean(errorMsg)}
                 placeholder={field.placeholder ?? ""}
@@ -52,6 +53,7 @@ export function DynamicFormFields({
             {field.field_type === "long_text" && (
               <Textarea
                 id={`field-${field.field_key}`}
+                maxLength={5000}
                 disabled={disabled}
                 aria-invalid={Boolean(errorMsg)}
                 placeholder={field.placeholder ?? ""}
@@ -65,6 +67,7 @@ export function DynamicFormFields({
               <Input
                 id={`field-${field.field_key}`}
                 type="email"
+                maxLength={500}
                 disabled={disabled}
                 aria-invalid={Boolean(errorMsg)}
                 placeholder={field.placeholder ?? "name@example.com"}
@@ -78,6 +81,7 @@ export function DynamicFormFields({
               <Input
                 id={`field-${field.field_key}`}
                 type="tel"
+                maxLength={26}
                 disabled={disabled}
                 aria-invalid={Boolean(errorMsg)}
                 placeholder={field.placeholder ?? "+91 98765 43210"}
@@ -95,7 +99,11 @@ export function DynamicFormFields({
                 aria-invalid={Boolean(errorMsg)}
                 placeholder={field.placeholder ?? ""}
                 value={stringVal}
-                onChange={(e) => onChange(field.field_key, e.target.value)}
+                onChange={(e) => {
+                  if (e.target.value.length <= 20) {
+                    onChange(field.field_key, e.target.value);
+                  }
+                }}
                 onBlur={() => onBlur?.(field.field_key)}
               />
             )}

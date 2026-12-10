@@ -416,6 +416,7 @@ export function EventManagementPage() {
                     <Input
                       id="p-search"
                       className="bg-white pl-9"
+                      maxLength={200}
                       placeholder="Search participants..."
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}

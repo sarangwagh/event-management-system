@@ -387,6 +387,7 @@ export const FormBuilder = forwardRef<
                         <Label>Field Label *</Label>
                         <Input
                           value={field.label}
+                          maxLength={200}
                           aria-invalid={Boolean(fieldErrors[`label-${idx}`])}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -429,6 +430,7 @@ export const FormBuilder = forwardRef<
                         <Label>Placeholder (optional)</Label>
                         <Input
                           value={field.placeholder ?? ""}
+                          maxLength={250}
                           disabled={needsOptions || field.field_type === "date"}
                           placeholder="Hint text shown inside input"
                           onChange={(e) => updateField(idx, { placeholder: e.target.value })}
@@ -455,6 +457,7 @@ export const FormBuilder = forwardRef<
                             type="button"
                             variant="outline"
                             size="sm"
+                            disabled={field.options.length >= 50}
                             onClick={() =>
                               updateField(idx, {
                                 options: [...field.options, `Option ${field.options.length + 1}`],
@@ -470,6 +473,7 @@ export const FormBuilder = forwardRef<
                             <div key={optIdx} className="flex items-center gap-2">
                               <Input
                                 value={opt}
+                                maxLength={120}
                                 aria-invalid={Boolean(
                                   fieldErrors[`opts-${idx}`] &&
                                     (!opt.trim() ||

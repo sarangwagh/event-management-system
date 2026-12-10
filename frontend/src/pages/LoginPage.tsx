@@ -73,6 +73,7 @@ export function LoginPage() {
               <Input
                 id="email"
                 type="email"
+                maxLength={255}
                 placeholder="events@acme.org"
                 autoComplete="email"
                 aria-invalid={Boolean(errors.email)}
@@ -88,6 +89,7 @@ export function LoginPage() {
               <Input
                 id="password"
                 type="password"
+                maxLength={128}
                 placeholder="Enter your password"
                 autoComplete="current-password"
                 aria-invalid={Boolean(errors.password)}

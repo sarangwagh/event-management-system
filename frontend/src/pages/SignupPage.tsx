@@ -137,6 +137,7 @@ export function SignupPage() {
                 <Label htmlFor="name">Organization Name *</Label>
                 <Input
                   id="name"
+                  maxLength={150}
                   placeholder="TechClub University"
                   aria-invalid={Boolean(errors.name)}
                   {...register("name")}
@@ -151,6 +152,7 @@ export function SignupPage() {
                 <Input
                   id="email"
                   type="email"
+                  maxLength={255}
                   placeholder="team@techclub.org"
                   aria-invalid={Boolean(errors.email)}
                   {...register("email")}
@@ -164,6 +166,7 @@ export function SignupPage() {
                 <Label htmlFor="phone">Phone Number *</Label>
                 <Input
                   id="phone"
+                  maxLength={26}
                   placeholder="+91 98765 43210"
                   aria-invalid={Boolean(errors.phone)}
                   {...register("phone")}
@@ -179,6 +182,7 @@ export function SignupPage() {
               <Input
                 id="password"
                 type="password"
+                maxLength={128}
                 placeholder="At least 8 characters"
                 aria-invalid={Boolean(errors.password)}
                 {...register("password")}
@@ -217,6 +221,7 @@ export function SignupPage() {
               <Label htmlFor="description">Organization Description</Label>
               <Textarea
                 id="description"
+                maxLength={1000}
                 placeholder="Tell attendees what your organization hosts..."
                 aria-invalid={Boolean(errors.description)}
                 {...register("description")}

@@ -301,10 +301,13 @@ export const TicketsBuilder = forwardRef<
               id="ticket-max-capacity"
               type="number"
               min={Math.max(1, config?.total_registrations ?? 0)}
+              max={1000000}
               value={maxCapacity}
               aria-invalid={Boolean(fieldErrors.maxCapacity)}
               onChange={(e) => {
-                const val = Number(e.target.value);
+                const raw = e.target.value;
+                if (raw !== "" && (raw.length > 7 || Number(raw) > 1000000)) return;
+                const val = Number(raw);
                 setMaxCapacity(val);
                 if (fieldErrors.maxCapacity) {
                   setFieldError("maxCapacity", validateCapacityValue(val));
@@ -387,6 +390,7 @@ export const TicketsBuilder = forwardRef<
               type="button"
               variant="outline"
               size="sm"
+              disabled={categories.length >= 25}
               onClick={() => addPreset("General", "Standard free admission")}
             >
               + General
@@ -395,6 +399,7 @@ export const TicketsBuilder = forwardRef<
               type="button"
               variant="outline"
               size="sm"
+              disabled={categories.length >= 25}
               onClick={() => addPreset("Student Pass", "Free pass for students")}
             >
               + Student Pass
@@ -403,6 +408,7 @@ export const TicketsBuilder = forwardRef<
               type="button"
               variant="outline"
               size="sm"
+              disabled={categories.length >= 25}
               onClick={() => addPreset("VIP", "Priority guest access")}
             >
               + VIP
@@ -410,6 +416,7 @@ export const TicketsBuilder = forwardRef<
             <Button
               type="button"
               size="sm"
+              disabled={categories.length >= 25}
               onClick={() =>
                 setCategories([
                   ...categories,
@@ -438,6 +445,7 @@ export const TicketsBuilder = forwardRef<
                 <Label>Category Name *</Label>
                 <Input
                   value={cat.name}
+                  maxLength={120}
                   placeholder="e.g. Student Pass"
                   aria-invalid={Boolean(fieldErrors[`tier-name-${idx}`])}
                   onChange={(e) => {
@@ -460,6 +468,7 @@ export const TicketsBuilder = forwardRef<
                 <Label>Description (optional)</Label>
                 <Input
                   value={cat.description ?? ""}
+                  maxLength={300}
                   placeholder="Who is this pass for?"
                   aria-invalid={Boolean(fieldErrors[`tier-desc-${idx}`])}
                   onChange={(e) => {
@@ -493,10 +502,13 @@ export const TicketsBuilder = forwardRef<
                 <Input
                   type="number"
                   min={Math.max(1, cat.registered_count)}
+                  max={1000000}
                   value={cat.quantity}
                   aria-invalid={Boolean(fieldErrors[`tier-qty-${idx}`])}
                   onChange={(e) => {
-                    const qty = Number(e.target.value);
+                    const raw = e.target.value;
+                    if (raw !== "" && (raw.length > 7 || Number(raw) > 1000000)) return;
+                    const qty = Number(raw);
                     const next = [...categories];
                     next[idx] = { ...cat, quantity: qty };
                     setCategories(next);

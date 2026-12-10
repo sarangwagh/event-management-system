@@ -385,6 +385,7 @@ export const LandingPageBuilder = forwardRef<
                 <Label htmlFor="lp-headline">Page Headline *</Label>
                 <Input
                   id="lp-headline"
+                  maxLength={250}
                   value={config.headline}
                   aria-invalid={Boolean(fieldErrors.headline)}
                   onChange={(e) => {
@@ -404,6 +405,7 @@ export const LandingPageBuilder = forwardRef<
                 <Label htmlFor="lp-subheadline">Subheadline</Label>
                 <Textarea
                   id="lp-subheadline"
+                  maxLength={500}
                   value={config.subheadline ?? ""}
                   aria-invalid={Boolean(fieldErrors.subheadline)}
                   onChange={(e) => {
@@ -461,13 +463,14 @@ export const LandingPageBuilder = forwardRef<
                 <Label>Event Highlights</Label>
                 <div className="flex gap-2">
                   <Input
+                    maxLength={120}
                     placeholder="e.g. Free certificate of participation"
                     value={newHighlight}
                     onChange={(e) => setNewHighlight(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
-                        if (newHighlight.trim()) {
+                        if (newHighlight.trim() && config.highlights.length < 20) {
                           setConfig({
                             ...config,
                             highlights: [...config.highlights, newHighlight.trim()],
@@ -480,8 +483,9 @@ export const LandingPageBuilder = forwardRef<
                   <Button
                     type="button"
                     variant="outline"
+                    disabled={config.highlights.length >= 20}
                     onClick={() => {
-                      if (!newHighlight.trim()) return;
+                      if (!newHighlight.trim() || config.highlights.length >= 20) return;
                       setConfig({
                         ...config,
                         highlights: [...config.highlights, newHighlight.trim()],
@@ -541,6 +545,7 @@ export const LandingPageBuilder = forwardRef<
                     className="h-10 w-12 cursor-pointer rounded border p-1"
                   />
                   <Input
+                    maxLength={7}
                     value={config.theme_config.primary_color}
                     aria-invalid={Boolean(fieldErrors.primary_color)}
                     onChange={(e) => {
@@ -587,6 +592,7 @@ export const LandingPageBuilder = forwardRef<
                     className="h-10 w-12 cursor-pointer rounded border p-1"
                   />
                   <Input
+                    maxLength={7}
                     value={config.theme_config.accent_color}
                     aria-invalid={Boolean(fieldErrors.accent_color)}
                     onChange={(e) => {
@@ -682,7 +688,7 @@ export const LandingPageBuilder = forwardRef<
                     </option>
                   ))}
                 </select>
-                <Button type="button" size="sm" onClick={addSection}>
+                <Button type="button" size="sm" disabled={config.sections.length >= 30} onClick={addSection}>
                   <Plus className="h-4 w-4" />
                   Add Section
                 </Button>
@@ -911,6 +917,7 @@ function SectionEditorCard({
               {section.type}
             </Badge>
             <Input
+              maxLength={120}
               value={section.title}
               aria-invalid={Boolean(titleError)}
               onChange={(e) => {
@@ -969,6 +976,7 @@ function SectionEditorCard({
       {section.type === "about" && (
         <div className="space-y-3">
           <Textarea
+            maxLength={5000}
             placeholder="Describe your event..."
             value={typeof section.content.body === "string" ? section.content.body : ""}
             onChange={(e) =>
@@ -1029,6 +1037,7 @@ function SectionEditorCard({
       {section.type === "venue" && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
+            maxLength={300}
             placeholder="Venue Name / Platform"
             value={typeof section.content.venue_name === "string" ? section.content.venue_name : ""}
             onChange={(e) =>
@@ -1036,6 +1045,7 @@ function SectionEditorCard({
             }
           />
           <Input
+            maxLength={50}
             placeholder="Mode (online / offline)"
             value={typeof section.content.mode === "string" ? section.content.mode : ""}
             onChange={(e) =>
@@ -1044,6 +1054,7 @@ function SectionEditorCard({
           />
           <Textarea
             className="sm:col-span-2"
+            maxLength={1000}
             placeholder="Directions, check-in gate, or online joining notes"
             value={
               typeof section.content.instructions === "string" ? section.content.instructions : ""
@@ -1068,6 +1079,7 @@ function SectionEditorCard({
       {section.type === "contact" && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
+            maxLength={200}
             placeholder="Organizer Name"
             value={typeof section.content.organizer === "string" ? section.content.organizer : ""}
             onChange={(e) =>
@@ -1075,6 +1087,7 @@ function SectionEditorCard({
             }
           />
           <Input
+            maxLength={300}
             placeholder="Email / Phone"
             value={typeof section.content.contact === "string" ? section.content.contact : ""}
             onChange={(e) =>
@@ -1083,6 +1096,7 @@ function SectionEditorCard({
           />
           <Input
             className="sm:col-span-2"
+            maxLength={500}
             placeholder="Optional helpdesk note"
             value={typeof section.content.note === "string" ? section.content.note : ""}
             onChange={(e) =>
@@ -1107,6 +1121,7 @@ function ScheduleItemsEditor({
       {items.map((item, idx) => (
         <div key={idx} className="grid gap-2 rounded-lg border bg-slate-50 p-2.5 sm:grid-cols-4">
           <Input
+            maxLength={40}
             placeholder="10:00 AM"
             value={item.time}
             onChange={(e) => {
@@ -1117,6 +1132,7 @@ function ScheduleItemsEditor({
           />
           <Input
             className="sm:col-span-2"
+            maxLength={150}
             placeholder="Session Title"
             value={item.title}
             onChange={(e) => {
@@ -1135,6 +1151,7 @@ function ScheduleItemsEditor({
           </Button>
           <Input
             className="sm:col-span-4"
+            maxLength={500}
             placeholder="Short description"
             value={item.description}
             onChange={(e) => {
@@ -1172,6 +1189,7 @@ function SpeakersEditor({
       {items.map((item, idx) => (
         <div key={idx} className="grid gap-2 rounded-lg border bg-slate-50 p-2.5 sm:grid-cols-2">
           <Input
+            maxLength={120}
             placeholder="Speaker Name"
             value={item.name}
             onChange={(e) => {
@@ -1181,6 +1199,7 @@ function SpeakersEditor({
             }}
           />
           <Input
+            maxLength={120}
             placeholder="Role / Organization"
             value={item.role}
             onChange={(e) => {
@@ -1191,6 +1210,7 @@ function SpeakersEditor({
           />
           <Input
             className="sm:col-span-2"
+            maxLength={500}
             placeholder="Short bio"
             value={item.bio}
             onChange={(e) => {
@@ -1249,6 +1269,7 @@ function SponsorsEditor({
       {items.map((item, idx) => (
         <div key={idx} className="grid gap-2 rounded-lg border bg-slate-50 p-2.5 sm:grid-cols-3">
           <Input
+            maxLength={120}
             placeholder="Sponsor Name"
             value={item.name}
             onChange={(e) => {
@@ -1258,6 +1279,7 @@ function SponsorsEditor({
             }}
           />
           <Input
+            maxLength={80}
             placeholder="Tier (e.g. Platinum)"
             value={item.tier}
             onChange={(e) => {
@@ -1316,6 +1338,7 @@ function FaqsEditor({
         <div key={idx} className="space-y-2 rounded-lg border bg-slate-50 p-2.5">
           <div className="flex gap-2">
             <Input
+              maxLength={300}
               placeholder="Question"
               value={item.question}
               onChange={(e) => {
@@ -1334,6 +1357,7 @@ function FaqsEditor({
             </Button>
           </div>
           <Textarea
+            maxLength={1500}
             placeholder="Answer"
             value={item.answer}
             onChange={(e) => {

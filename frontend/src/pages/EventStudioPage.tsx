@@ -449,6 +449,7 @@ export function EventStudioPage() {
                   <Label htmlFor="name">Event Name *</Label>
                   <Input
                     id="name"
+                    maxLength={200}
                     placeholder="TechFest 2027"
                     aria-invalid={Boolean(errors.name)}
                     {...register("name")}
@@ -460,6 +461,7 @@ export function EventStudioPage() {
                   <Label htmlFor="category">Category *</Label>
                   <Input
                     id="category"
+                    maxLength={100}
                     placeholder="Technology, Workshop, Hackathon..."
                     aria-invalid={Boolean(errors.category)}
                     {...register("category")}
@@ -474,6 +476,7 @@ export function EventStudioPage() {
                 <Label htmlFor="description">Event Description *</Label>
                 <Textarea
                   id="description"
+                  maxLength={5000}
                   placeholder="Describe what attendees will learn, build, or experience..."
                   aria-invalid={Boolean(errors.description)}
                   {...register("description")}
@@ -549,6 +552,7 @@ export function EventStudioPage() {
                   </Label>
                   <Input
                     id="venue"
+                    maxLength={300}
                     aria-invalid={Boolean(errors.venue)}
                     placeholder={
                       selectedMode === "online"
@@ -566,6 +570,7 @@ export function EventStudioPage() {
                   <Label htmlFor="organizer_details">Organizer Details *</Label>
                   <Input
                     id="organizer_details"
+                    maxLength={1000}
                     aria-invalid={Boolean(errors.organizer_details)}
                     placeholder="Hosted by TechClub Innovation Team"
                     {...register("organizer_details")}
@@ -579,6 +584,7 @@ export function EventStudioPage() {
                   <Label htmlFor="contact_info">Contact Information *</Label>
                   <Input
                     id="contact_info"
+                    maxLength={300}
                     aria-invalid={Boolean(errors.contact_info)}
                     placeholder="events@techclub.org | +91 98765 43210"
                     {...register("contact_info")}
