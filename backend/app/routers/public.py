@@ -111,6 +111,10 @@ def register_for_event(
         f"{settings.FRONTEND_URL.rstrip('/')}/event/{event.slug}/confirmation/{registration.registration_code}"
     )
     if registration.participant_email:
+        org = db.get(Organization, event.organization_id)
+        landing = db.scalar(select(LandingPage).where(LandingPage.event_id == event.id))
+        theme = (landing.theme_config if landing else {}) or {}
+
         background_tasks.add_task(
             send_registration_confirmation_email,
             to_email=registration.participant_email,
@@ -123,6 +127,10 @@ def register_for_event(
             ticket_category_name=category.name,
             registration_code=registration.registration_code,
             confirmation_url=confirmation_url,
+            organization_name=org.name if org else "Event Organizer",
+            primary_color=str(theme.get("primary_color") or "#2563eb"),
+            accent_color=str(theme.get("accent_color") or "#4f46e5"),
+            contact_info=event.contact_info,
         )
 
     return RegistrationConfirmationOut(

@@ -1,0 +1,84 @@
+import asyncio
+from email.message import EmailMessage
+from typing import Any
+
+import aiosmtplib
+import pytest
+
+from app.core.config import settings
+from app.services import email as email_service
+
+
+def test_send_confirmation_email_renders_custom_branding_and_escapes_html(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Any] = {}
+
+    async def fake_send(msg: EmailMessage, **kwargs: Any) -> None:
+        captured["msg"] = msg
+        captured["kwargs"] = kwargs
+
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp-relay.brevo.com")
+    monkeypatch.setattr(settings, "SMTP_PORT", 587)
+    monkeypatch.setattr(settings, "SMTP_USER", "c7cda7001@smtp-brevo.com")
+    monkeypatch.setattr(settings, "SMTP_PASSWORD", "test-secret")
+    monkeypatch.setattr(settings, "EMAIL_FROM", "noreply@example.org")
+    monkeypatch.setattr(aiosmtplib, "send", fake_send)
+
+    asyncio.run(
+        email_service.send_registration_confirmation_email(
+            to_email="attendee@example.com",
+            participant_name='Ada <script>alert(1)</script>',
+            event_name="TechFest <2027>",
+            event_date="2027-07-15",
+            event_time="09:30 - 17:00",
+            venue="Grand Hall & Annex",
+            mode="in_person",
+            ticket_category_name="VIP Pass",
+            registration_code="EVT-9921AB",
+            confirmation_url="http://localhost:5173/event/techfest/confirmation/EVT-9921AB",
+            organization_name="Campus Builders\r\nOrg",
+            primary_color="#e11d48",
+            accent_color="not-a-hex;color:red",
+            contact_info="desk@campusbuilders.org",
+        )
+    )
+
+    msg: EmailMessage = captured["msg"]
+    kwargs: dict[str, Any] = captured["kwargs"]
+
+    assert kwargs["hostname"] == "smtp-relay.brevo.com"
+    assert kwargs["port"] == 587
+    assert kwargs["start_tls"] is True
+    assert kwargs["use_tls"] is False
+    assert kwargs["username"] == "c7cda7001@smtp-brevo.com"
+
+    assert msg["To"] == "attendee@example.com"
+    assert "Campus Builders Org" in msg["From"]
+    assert "noreply@example.org" in msg["From"]
+    assert "EVT-9921AB" in msg["Subject"]
+
+    html_part = msg.get_body(preferencelist=("html",))
+    text_part = msg.get_body(preferencelist=("plain",))
+    assert html_part is not None and text_part is not None
+
+    html_content = html_part.get_content()
+    text_content = text_part.get_content()
+
+    # Custom colors & fallback hex validation
+    assert "#e11d48" in html_content
+    assert "not-a-hex" not in html_content
+    assert "#4f46e5" in html_content
+
+    # Escaped dynamic strings & rendered confirmation card fields
+    assert "<script>" not in html_content
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_content
+    assert "TechFest &lt;2027&gt;" in html_content
+    assert "EVT-9921AB" in html_content
+    assert "VIP Pass" in html_content
+    assert "Thu, Jul 15, 2027" in html_content
+    assert "desk@campusbuilders.org" in html_content
+    assert "http://localhost:5173/event/techfest/confirmation/EVT-9921AB" in html_content
+
+    assert "Free Pass" in text_content
+    assert "Thu, Jul 15, 2027" in text_content
