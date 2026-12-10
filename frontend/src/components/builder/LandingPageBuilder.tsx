@@ -466,7 +466,7 @@ export const LandingPageBuilder = forwardRef<
     return (
       <div className="flex items-center justify-center gap-2 py-12 text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" />
-        <span>Loading Landing Page Builder...</span>
+        <span>Loading Event Public Page Builder...</span>
       </div>
     );
   }
@@ -475,7 +475,7 @@ export const LandingPageBuilder = forwardRef<
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 shadow-sm">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Customize Your Event Page</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Customize Event Public Page</h2>
           <p className="text-xs text-muted-foreground sm:text-sm">
             Customize headings, highlights, colors, fonts, images, and reorder sections.
           </p>
@@ -1001,7 +1001,7 @@ export const LandingPageBuilder = forwardRef<
                     </p>
                     {previewTickets.length === 0 ? (
                       <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-                        Ticket categories configured in Step 4 will appear here.
+                        Ticket categories configured in Step 2 will appear here.
                       </p>
                     ) : (
                       previewTickets.map((tier, idx) => (

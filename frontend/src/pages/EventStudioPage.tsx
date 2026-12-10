@@ -95,7 +95,7 @@ function buildEventSchema(requireFutureOrTodayDate: boolean, originalDate?: stri
 
 type EventFormValues = z.infer<ReturnType<typeof buildEventSchema>>;
 type StudioTab = "details" | "landing" | "form" | "tickets" | "publish";
-const VALID_TABS: StudioTab[] = ["details", "landing", "form", "tickets", "publish"];
+const VALID_TABS: StudioTab[] = ["details", "tickets", "form", "landing", "publish"];
 
 export function EventStudioPage() {
   const { eventId } = useParams();
@@ -227,13 +227,13 @@ export function EventStudioPage() {
         const updated = await updateEvent(eventId, payload);
         setEventData(updated);
         if (advanceNext) {
-          goToTab("landing");
+          goToTab("tickets");
         } else {
           setSavedNotice("Event details saved.");
         }
       } else {
         const created = await createEvent(payload);
-        navigate(`/events/${created.id}/edit?tab=landing`, { replace: true });
+        navigate(`/events/${created.id}/edit?tab=tickets`, { replace: true });
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -254,9 +254,9 @@ export function EventStudioPage() {
 
   const tabs: { id: StudioTab; label: string; enabled: boolean }[] = [
     { id: "details", label: "1. Details & Media", enabled: true },
-    { id: "landing", label: "2. Landing Page", enabled: isEditing },
+    { id: "tickets", label: "2. Tickets & Capacity", enabled: isEditing },
     { id: "form", label: "3. Registration Form", enabled: isEditing },
-    { id: "tickets", label: "4. Tickets & Capacity", enabled: isEditing },
+    { id: "landing", label: "4. Event Public Page", enabled: isEditing },
     { id: "publish", label: "5. Preview & Publish", enabled: isEditing },
   ];
 
@@ -278,7 +278,7 @@ export function EventStudioPage() {
               {eventData && <Badge variant="secondary">{eventData.status}</Badge>}
             </div>
             <p className="text-xs text-muted-foreground sm:text-sm">
-              Step-by-step Event Studio — configure details, landing page, form, and tickets.
+              Step-by-step Event Studio — configure details, tickets, registration form, and event public page.
             </p>
           </div>
         </div>
@@ -309,16 +309,6 @@ export function EventStudioPage() {
           <Loader2 className="h-5 w-5 animate-spin" />
           <span>Loading event...</span>
         </div>
-      ) : activeTab === "landing" && eventData ? (
-        <LandingPageBuilder
-          event={eventData}
-          onSaveAndNext={() => goToTab("form")}
-        />
-      ) : activeTab === "form" && eventData ? (
-        <FormBuilder
-          event={eventData}
-          onSaveAndNext={() => goToTab("tickets")}
-        />
       ) : activeTab === "tickets" && eventData ? (
         <TicketsBuilder
           event={eventData}
@@ -327,6 +317,16 @@ export function EventStudioPage() {
               fetchEvent(eventId).then(syncEventForm).catch(() => {});
             }
           }}
+          onSaveAndNext={() => goToTab("form")}
+        />
+      ) : activeTab === "form" && eventData ? (
+        <FormBuilder
+          event={eventData}
+          onSaveAndNext={() => goToTab("landing")}
+        />
+      ) : activeTab === "landing" && eventData ? (
+        <LandingPageBuilder
+          event={eventData}
           onSaveAndNext={() => goToTab("publish")}
         />
       ) : activeTab === "publish" && eventData ? (

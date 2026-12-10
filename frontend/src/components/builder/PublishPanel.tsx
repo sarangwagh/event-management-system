@@ -185,7 +185,7 @@ export function PublishPanel({
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Landing Page</p>
+              <p className="text-xs text-muted-foreground">Event Public Page</p>
               <p className="mt-1 text-sm font-semibold text-emerald-700">Ready</p>
             </div>
             <div className="rounded-lg border p-3">
@@ -204,7 +204,7 @@ export function PublishPanel({
 
           {!loadingChecks && ticketCount === 0 && (
             <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-              Configure and save at least one ticket category in Step 4 before publishing.
+              Configure and save at least one ticket category in Step 2 before publishing.
             </div>
           )}
 

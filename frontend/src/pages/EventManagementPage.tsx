@@ -199,7 +199,7 @@ export function EventManagementPage() {
             </Link>
             <Link to={`/events/${event.id}/edit?tab=landing`}>
               <Button variant="outline" size="sm">
-                Edit Landing Page
+                Edit Public Page
               </Button>
             </Link>
             <Link to={`/events/${event.id}/edit?tab=tickets`}>

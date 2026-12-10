@@ -664,7 +664,7 @@ export const FormBuilder = forwardRef<
                       <p className="text-sm font-medium">Select Ticket Category *</p>
                       {previewTickets.length === 0 ? (
                         <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-                          Ticket categories configured in Step 4 will appear here.
+                          Ticket categories configured in Step 2 will appear here.
                         </p>
                       ) : (
                         <div className="space-y-2">
