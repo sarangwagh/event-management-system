@@ -1,31 +1,43 @@
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.core.validators import validate_safe_media_url
+from app.core.validators import validate_safe_media_url, validate_safe_venue
 
 
-def _strip_required(value: str, min_len: int, field_name: str) -> str:
+def _strip_bounded(value: str, min_len: int, max_len: int, field_name: str) -> str:
     cleaned = value.strip()
     if len(cleaned) < min_len:
         raise ValueError(f"{field_name} must be at least {min_len} characters.")
+    if len(cleaned) > max_len:
+        raise ValueError(f"{field_name} cannot exceed {max_len} characters.")
     return cleaned
 
 
+def _normalize_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
+
+
 class EventCreate(BaseModel):
-    """Payload to create a new event under the authenticated organization."""
+    """Strict payload to create a new event under the authenticated organization."""
+
+    model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=3, max_length=200)
-    description: str = Field(min_length=10)
+    description: str = Field(min_length=10, max_length=5000)
     category: str = Field(min_length=2, max_length=100)
     event_date: date
     start_time: time
     end_time: time
     venue: str = Field(min_length=2, max_length=300)
     mode: Literal["online", "offline"]
-    organizer_details: str = Field(min_length=2)
-    contact_info: str = Field(min_length=3, max_length=300)
+    organizer_details: str = Field(min_length=2, max_length=1000)
+    contact_info: str = Field(min_length=5, max_length=300)
     banner_url: str | None = Field(default=None, max_length=500)
     logo_url: str | None = Field(default=None, max_length=500)
     max_capacity: int = Field(default=100, ge=1, le=1000000)
@@ -38,33 +50,46 @@ class EventCreate(BaseModel):
         return validate_safe_media_url(value)
 
     @model_validator(mode="after")
-    def validate_times_and_text(self) -> "EventCreate":
-        self.name = _strip_required(self.name, 3, "Event name")
-        self.description = _strip_required(self.description, 10, "Description")
-        self.category = _strip_required(self.category, 2, "Category")
-        self.venue = _strip_required(self.venue, 2, "Venue")
-        self.organizer_details = _strip_required(self.organizer_details, 2, "Organizer details")
-        self.contact_info = _strip_required(self.contact_info, 3, "Contact info")
+    def validate_all_fields(self) -> "EventCreate":
+        self.name = _strip_bounded(self.name, 3, 200, "Event name")
+        self.description = _strip_bounded(self.description, 10, 5000, "Description")
+        self.category = _strip_bounded(self.category, 2, 100, "Category")
+        self.venue = validate_safe_venue(_strip_bounded(self.venue, 2, 300, "Venue"))
+        self.organizer_details = _strip_bounded(
+            self.organizer_details, 2, 1000, "Organizer details"
+        )
+        self.contact_info = _strip_bounded(self.contact_info, 5, 300, "Contact info")
+
+        if self.event_date < date.today():
+            raise ValueError("Event date cannot be in the past.")
+        if self.event_date.year > 2100:
+            raise ValueError("Event date year must be 2100 or earlier.")
+
         if self.end_time <= self.start_time:
             raise ValueError("End time must be after start time.")
+
+        self.reg_start_at = _normalize_utc(self.reg_start_at)
+        self.reg_end_at = _normalize_utc(self.reg_end_at)
         if self.reg_start_at and self.reg_end_at and self.reg_end_at <= self.reg_start_at:
             raise ValueError("Registration end date must be after registration start date.")
         return self
 
 
 class EventUpdate(BaseModel):
-    """Payload to update an event's core details, media, or capacity settings."""
+    """Strict payload to update an event's core details, media, or capacity settings."""
+
+    model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=3, max_length=200)
-    description: str = Field(min_length=10)
+    description: str = Field(min_length=10, max_length=5000)
     category: str = Field(min_length=2, max_length=100)
     event_date: date
     start_time: time
     end_time: time
     venue: str = Field(min_length=2, max_length=300)
     mode: Literal["online", "offline"]
-    organizer_details: str = Field(min_length=2)
-    contact_info: str = Field(min_length=3, max_length=300)
+    organizer_details: str = Field(min_length=2, max_length=1000)
+    contact_info: str = Field(min_length=5, max_length=300)
     banner_url: str | None = Field(default=None, max_length=500)
     logo_url: str | None = Field(default=None, max_length=500)
     max_capacity: int | None = Field(default=None, ge=1, le=1000000)
@@ -77,15 +102,24 @@ class EventUpdate(BaseModel):
         return validate_safe_media_url(value)
 
     @model_validator(mode="after")
-    def validate_times_and_text(self) -> "EventUpdate":
-        self.name = _strip_required(self.name, 3, "Event name")
-        self.description = _strip_required(self.description, 10, "Description")
-        self.category = _strip_required(self.category, 2, "Category")
-        self.venue = _strip_required(self.venue, 2, "Venue")
-        self.organizer_details = _strip_required(self.organizer_details, 2, "Organizer details")
-        self.contact_info = _strip_required(self.contact_info, 3, "Contact info")
+    def validate_all_fields(self) -> "EventUpdate":
+        self.name = _strip_bounded(self.name, 3, 200, "Event name")
+        self.description = _strip_bounded(self.description, 10, 5000, "Description")
+        self.category = _strip_bounded(self.category, 2, 100, "Category")
+        self.venue = validate_safe_venue(_strip_bounded(self.venue, 2, 300, "Venue"))
+        self.organizer_details = _strip_bounded(
+            self.organizer_details, 2, 1000, "Organizer details"
+        )
+        self.contact_info = _strip_bounded(self.contact_info, 5, 300, "Contact info")
+
+        if self.event_date.year > 2100:
+            raise ValueError("Event date year must be 2100 or earlier.")
+
         if self.end_time <= self.start_time:
             raise ValueError("End time must be after start time.")
+
+        self.reg_start_at = _normalize_utc(self.reg_start_at)
+        self.reg_end_at = _normalize_utc(self.reg_end_at)
         if self.reg_start_at and self.reg_end_at and self.reg_end_at <= self.reg_start_at:
             raise ValueError("Registration end date must be after registration start date.")
         return self
@@ -93,6 +127,8 @@ class EventUpdate(BaseModel):
 
 class EventStatusUpdate(BaseModel):
     """Action payload for publishing, unpublishing, cancelling, or toggling registrations."""
+
+    model_config = ConfigDict(extra="forbid")
 
     status: Literal["draft", "published", "cancelled"] | None = None
     registrations_open: bool | None = None

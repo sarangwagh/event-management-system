@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ImagePlus, Loader2, Save } from "lucide-react";
+import { ArrowLeft, ImagePlus, Loader2, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -20,46 +20,85 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { EventSummary } from "@/types/events";
 
-const eventSchema = z
-  .object({
-    name: z
-      .string()
-      .trim()
-      .min(3, "Event name must be at least 3 characters")
-      .max(200, "Event name cannot exceed 200 characters"),
-    category: z
-      .string()
-      .trim()
-      .min(2, "Category is required")
-      .max(100, "Category cannot exceed 100 characters"),
-    description: z.string().trim().min(10, "Description must be at least 10 characters"),
-    event_date: z.string().min(1, "Event date is required"),
-    start_time: z.string().min(1, "Start time is required"),
-    end_time: z.string().min(1, "End time is required"),
-    mode: z.enum(["online", "offline"]),
-    venue: z
-      .string()
-      .trim()
-      .min(2, "Venue or joining platform is required")
-      .max(300, "Venue cannot exceed 300 characters"),
-    organizer_details: z.string().trim().min(2, "Organizer details are required"),
-    contact_info: z
-      .string()
-      .trim()
-      .min(3, "Contact information is required")
-      .max(300, "Contact info cannot exceed 300 characters"),
-    max_capacity: z.coerce
-      .number()
-      .int("Capacity must be a whole number")
-      .min(1, "Capacity must be at least 1")
-      .max(1000000, "Capacity cannot exceed 1,000,000"),
-  })
-  .refine((data) => data.end_time > data.start_time, {
-    message: "End time must be after start time",
-    path: ["end_time"],
-  });
+const TIME_RE = /^\d{2}:\d{2}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UNSAFE_SCHEME_RE = /^\s*(javascript|data|vbscript)\s*:/i;
 
-type EventFormValues = z.infer<typeof eventSchema>;
+function getTodayIsoLocal(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function buildEventSchema(requireFutureOrTodayDate: boolean, originalDate?: string) {
+  return z
+    .object({
+      name: z
+        .string()
+        .trim()
+        .min(3, "Event name must be at least 3 characters")
+        .max(200, "Event name cannot exceed 200 characters"),
+      category: z
+        .string()
+        .trim()
+        .min(2, "Category must be at least 2 characters")
+        .max(100, "Category cannot exceed 100 characters"),
+      description: z
+        .string()
+        .trim()
+        .min(10, "Description must be at least 10 characters")
+        .max(5000, "Description cannot exceed 5,000 characters"),
+      event_date: z
+        .string()
+        .regex(ISO_DATE_RE, "Enter a valid event date (YYYY-MM-DD)")
+        .refine((val) => !Number.isNaN(Date.parse(val)), "Enter a valid calendar date")
+        .refine((val) => Number(val.slice(0, 4)) <= 2100, "Event year must be 2100 or earlier")
+        .refine(
+          (val) => {
+            if (!requireFutureOrTodayDate && originalDate && val === originalDate) {
+              return true;
+            }
+            return val >= getTodayIsoLocal();
+          },
+          "Event date cannot be in the past"
+        ),
+      start_time: z.string().regex(TIME_RE, "Start time is required"),
+      end_time: z.string().regex(TIME_RE, "End time is required"),
+      mode: z.enum(["online", "offline"]),
+      venue: z
+        .string()
+        .trim()
+        .min(2, "Venue or joining platform must be at least 2 characters")
+        .max(300, "Venue cannot exceed 300 characters")
+        .refine(
+          (val) => !UNSAFE_SCHEME_RE.test(val),
+          "Venue or meeting link contains an unsupported URL scheme"
+        ),
+      organizer_details: z
+        .string()
+        .trim()
+        .min(2, "Organizer details must be at least 2 characters")
+        .max(1000, "Organizer details cannot exceed 1,000 characters"),
+      contact_info: z
+        .string()
+        .trim()
+        .min(5, "Contact information must be at least 5 characters")
+        .max(300, "Contact info cannot exceed 300 characters"),
+      max_capacity: z.coerce
+        .number()
+        .int("Capacity must be a whole number")
+        .min(1, "Capacity must be at least 1")
+        .max(1000000, "Capacity cannot exceed 1,000,000"),
+    })
+    .refine((data) => data.end_time > data.start_time, {
+      message: "End time must be after start time",
+      path: ["end_time"],
+    });
+}
+
+type EventFormValues = z.infer<ReturnType<typeof buildEventSchema>>;
 type StudioTab = "details" | "landing" | "form" | "tickets" | "publish";
 const VALID_TABS: StudioTab[] = ["details", "landing", "form", "tickets", "publish"];
 
@@ -87,10 +126,11 @@ export function EventStudioPage() {
     register,
     handleSubmit,
     reset,
+    setError,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<EventFormValues>({
-    resolver: zodResolver(eventSchema),
+    resolver: zodResolver(buildEventSchema(!isEditing, eventData?.event_date)),
     defaultValues: {
       mode: "offline",
       max_capacity: 100,
@@ -184,7 +224,19 @@ export function EventStudioPage() {
         navigate(`/events/${created.id}/edit?tab=landing`, { replace: true });
       }
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Unable to save event.");
+      if (err instanceof ApiError) {
+        if (Array.isArray(err.detail)) {
+          for (const item of err.detail as { loc?: unknown[]; msg?: string }[]) {
+            const locField = item.loc?.[item.loc.length - 1];
+            if (typeof locField === "string" && item.msg) {
+              setError(locField as keyof EventFormValues, { message: item.msg });
+            }
+          }
+        }
+        setServerError(err.message);
+      } else {
+        setServerError("Unable to save event.");
+      }
     }
   }
 
@@ -328,7 +380,13 @@ export function EventStudioPage() {
               <div className="grid gap-4 sm:grid-cols-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="event_date">Event Date *</Label>
-                  <Input id="event_date" type="date" {...register("event_date")} />
+                  <Input
+                    id="event_date"
+                    type="date"
+                    min={!isEditing ? getTodayIsoLocal() : undefined}
+                    max="2100-12-31"
+                    {...register("event_date")}
+                  />
                   {errors.event_date && (
                     <p className="text-xs text-destructive">{errors.event_date.message}</p>
                   )}
@@ -437,6 +495,17 @@ export function EventStudioPage() {
                       disabled={uploadingField === "banner"}
                       onChange={(e) => handleImageUpload(e, "banner")}
                     />
+                    {bannerUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        title="Remove banner"
+                        onClick={() => setBannerUrl(null)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -461,6 +530,17 @@ export function EventStudioPage() {
                       disabled={uploadingField === "logo"}
                       onChange={(e) => handleImageUpload(e, "logo")}
                     />
+                    {logoUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        title="Remove logo"
+                        onClick={() => setLogoUrl(null)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>

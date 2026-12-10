@@ -350,6 +350,11 @@ def update_event(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Max capacity cannot be less than existing registrations ({current_registrations}).",
         )
+    if payload.event_date < date.today() and payload.event_date != event.event_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Event date cannot be moved into the past.",
+        )
 
     event.name = payload.name.strip()
     event.description = payload.description.strip()
