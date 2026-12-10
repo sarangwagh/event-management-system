@@ -171,23 +171,33 @@ export function FormBuilder({ event }: { event: EventSummary }) {
       return;
     }
 
+    const cleanedFields: FormFieldConfig[] = [];
     for (const f of fields) {
-      if (!f.label.trim()) {
-        setError("Every form field must have a label.");
+      const trimmedLabel = f.label.trim();
+      if (!trimmedLabel || trimmedLabel.length > 200) {
+        setError("Every form field must have a label (1 to 200 characters).");
         return;
       }
       if (["dropdown", "radio", "checkbox"].includes(f.field_type)) {
         const validOpts = f.options.map((o) => o.trim()).filter(Boolean);
         if (validOpts.length === 0) {
-          setError(`Field "${f.label}" requires at least one non-empty option.`);
+          setError(`Field "${trimmedLabel}" requires at least one non-empty option.`);
           return;
         }
+        const uniqueOpts = Array.from(new Set(validOpts));
+        if (uniqueOpts.length !== validOpts.length) {
+          setError(`Field "${trimmedLabel}" contains duplicate options.`);
+          return;
+        }
+        cleanedFields.push({ ...f, label: trimmedLabel, options: uniqueOpts });
+      } else {
+        cleanedFields.push({ ...f, label: trimmedLabel, options: [] });
       }
     }
 
     setSaving(true);
     try {
-      const saved = await saveFormFields(event.id, fields);
+      const saved = await saveFormFields(event.id, cleanedFields);
       setFields(saved);
       setNotice("Registration form schema saved.");
     } catch (err) {
@@ -244,6 +254,12 @@ export function FormBuilder({ event }: { event: EventSummary }) {
       {notice && (
         <div className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
           {notice}
+        </div>
+      )}
+      {!fields.some((f) => f.field_type === "email") && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          Tip: Add an <strong>Email</strong> field so participants receive confirmation emails and
+          are searchable by email.
         </div>
       )}
 

@@ -1,5 +1,6 @@
 from datetime import UTC, date, datetime
 import math
+import re
 import secrets
 from typing import Any
 
@@ -15,6 +16,7 @@ from app.models.registration import Registration
 from app.models.ticket_category import TicketCategory
 
 _email_adapter = TypeAdapter(EmailStr)
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def compute_availability(
@@ -91,6 +93,11 @@ def validate_dynamic_responses(
             continue
 
         cleaned_val: Any = str_val
+        max_len = 5000 if field.field_type == "long_text" else 500
+        if len(str_val) > max_len:
+            field_errors[field.field_key] = f"{field.label} cannot exceed {max_len} characters."
+            continue
+
         if field.field_type == "email":
             try:
                 cleaned_val = str(_email_adapter.validate_python(str_val.lower()))
@@ -115,6 +122,9 @@ def validate_dynamic_responses(
                 field_errors[field.field_key] = f"Invalid choice for {field.label}."
                 continue
         elif field.field_type == "date":
+            if not _ISO_DATE_RE.match(str_val):
+                field_errors[field.field_key] = "Please enter a valid date (YYYY-MM-DD)."
+                continue
             try:
                 date.fromisoformat(str_val)
             except ValueError:
@@ -222,7 +232,7 @@ def register_participant_atomic(
     structured, field_errors = validate_dynamic_responses(form_fields, raw_responses)
     if field_errors:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"message": "Please correct the highlighted form fields.", "fields": field_errors},
         )
 

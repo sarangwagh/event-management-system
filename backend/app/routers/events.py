@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
@@ -255,11 +255,11 @@ def create_event(
     reg_start = payload.reg_start_at or now_utc
     default_reg_end = datetime.combine(payload.event_date, time(23, 59), tzinfo=UTC)
     reg_end = payload.reg_end_at or (
-        default_reg_end if default_reg_end > reg_start else now_utc.replace(year=now_utc.year + 1)
+        default_reg_end if default_reg_end > reg_start else now_utc + timedelta(days=365)
     )
     if reg_end <= reg_start:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Registration end date must be after registration start date.",
         )
 
@@ -373,7 +373,7 @@ def update_event(
 
     if event.reg_end_at <= event.reg_start_at:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Registration end date must be after registration start date.",
         )
 

@@ -56,6 +56,12 @@ export function PublicEventPage() {
       return;
     }
 
+    const chosenCat = data.ticket_categories.find((c) => c.id === selectedTicketId);
+    if (!chosenCat || chosenCat.remaining_seats <= 0) {
+      setSubmitError("Selected ticket category is sold out. Please choose another pass.");
+      return;
+    }
+
     const validationErrors = validateDynamicForm(data.form_fields, responses);
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);

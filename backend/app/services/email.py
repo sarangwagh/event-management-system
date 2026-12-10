@@ -69,14 +69,16 @@ async def send_registration_confirmation_email(
     )
 
     try:
+        use_tls = settings.SMTP_PORT == 465
+        start_tls = True if settings.SMTP_PORT == 587 else None
         await aiosmtplib.send(
             msg,
             hostname=settings.SMTP_HOST,
             port=settings.SMTP_PORT,
             username=settings.SMTP_USER or None,
             password=settings.SMTP_PASSWORD or None,
-            start_tls=settings.SMTP_PORT == 587,
-            use_tls=settings.SMTP_PORT == 465,
+            start_tls=start_tls,
+            use_tls=use_tls,
         )
     except Exception:
         # Never crash or roll back a confirmed registration if external SMTP has transient errors.

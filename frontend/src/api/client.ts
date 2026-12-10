@@ -76,6 +76,10 @@ export async function apiRequest<T>(
     } catch {
       // Fall back to HTTP status text when error body is not JSON.
     }
+    if (auth && response.status === 401) {
+      setStoredToken(null);
+      window.dispatchEvent(new Event("ems:unauthorized"));
+    }
     throw new ApiError(message, response.status, detail);
   }
 

@@ -79,6 +79,17 @@ export function TicketsBuilder({
     setError(null);
     setNotice(null);
 
+    if (!Number.isInteger(maxCapacity) || maxCapacity < 1 || maxCapacity > 1000000) {
+      setError("Max event capacity must be a whole number between 1 and 1,000,000.");
+      return;
+    }
+
+    const totalBooked = config?.total_registrations ?? 0;
+    if (maxCapacity < totalBooked) {
+      setError(`Max event capacity cannot be less than already booked seats (${totalBooked}).`);
+      return;
+    }
+
     if (!regStartLocal || !regEndLocal) {
       setError("Please specify both registration start and end dates.");
       return;
@@ -86,7 +97,7 @@ export function TicketsBuilder({
 
     const startDate = new Date(regStartLocal);
     const endDate = new Date(regEndLocal);
-    if (endDate <= startDate) {
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
       setError("Registration end date must be after the start date.");
       return;
     }
@@ -96,13 +107,25 @@ export function TicketsBuilder({
       return;
     }
 
+    const seenNames = new Set<string>();
     for (const c of categories) {
-      if (!c.name.trim()) {
-        setError("Every ticket category requires a name.");
+      const trimmed = c.name.trim();
+      if (!trimmed || trimmed.length > 120) {
+        setError("Every ticket category requires a name (1 to 120 characters).");
         return;
       }
-      if (c.quantity < 1) {
-        setError(`Quantity for "${c.name}" must be at least 1.`);
+      const lower = trimmed.toLowerCase();
+      if (seenNames.has(lower)) {
+        setError(`Duplicate ticket category name "${trimmed}" is not allowed.`);
+        return;
+      }
+      seenNames.add(lower);
+      if (!Number.isInteger(c.quantity) || c.quantity < 1 || c.quantity > 1000000) {
+        setError(`Quantity for "${trimmed}" must be a whole number between 1 and 1,000,000.`);
+        return;
+      }
+      if (c.quantity < c.registered_count) {
+        setError(`Quantity for "${trimmed}" cannot be below booked seats (${c.registered_count}).`);
         return;
       }
     }

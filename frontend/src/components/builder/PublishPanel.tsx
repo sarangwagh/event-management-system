@@ -7,6 +7,7 @@ import { fetchTicketsConfig } from "@/api/tickets";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { copyToClipboard } from "@/lib/utils";
 import type { EventStatus, EventSummary } from "@/types/events";
 
 export function PublishPanel({
@@ -30,7 +31,9 @@ export function PublishPanel({
         setFormCount(fields.length);
         setTicketCount(tickets.categories.length);
       })
-      .catch(() => {})
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Failed to verify publish readiness");
+      })
       .finally(() => setLoadingChecks(false));
   }, [event.id]);
 
@@ -53,7 +56,11 @@ export function PublishPanel({
   }
 
   async function copyPublicLink() {
-    await navigator.clipboard.writeText(publicUrl);
+    const ok = await copyToClipboard(publicUrl);
+    if (!ok) {
+      setError("Clipboard access was blocked; please copy the URL manually.");
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }

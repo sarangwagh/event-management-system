@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { z } from "zod";
 import { ApiError, resolveMediaUrl } from "@/api/client";
 import { createEvent, fetchEvent, updateEvent, uploadImage } from "@/api/events";
+import { validateImageFile } from "@/lib/utils";
 import { AppShell } from "@/components/layout/AppShell";
 import { FormBuilder } from "@/components/builder/FormBuilder";
 import { LandingPageBuilder } from "@/components/builder/LandingPageBuilder";
@@ -21,17 +22,37 @@ import type { EventSummary } from "@/types/events";
 
 const eventSchema = z
   .object({
-    name: z.string().trim().min(3, "Event name must be at least 3 characters"),
-    category: z.string().trim().min(2, "Category is required"),
+    name: z
+      .string()
+      .trim()
+      .min(3, "Event name must be at least 3 characters")
+      .max(200, "Event name cannot exceed 200 characters"),
+    category: z
+      .string()
+      .trim()
+      .min(2, "Category is required")
+      .max(100, "Category cannot exceed 100 characters"),
     description: z.string().trim().min(10, "Description must be at least 10 characters"),
     event_date: z.string().min(1, "Event date is required"),
     start_time: z.string().min(1, "Start time is required"),
     end_time: z.string().min(1, "End time is required"),
     mode: z.enum(["online", "offline"]),
-    venue: z.string().trim().min(2, "Venue or joining platform is required"),
+    venue: z
+      .string()
+      .trim()
+      .min(2, "Venue or joining platform is required")
+      .max(300, "Venue cannot exceed 300 characters"),
     organizer_details: z.string().trim().min(2, "Organizer details are required"),
-    contact_info: z.string().trim().min(3, "Contact information is required"),
-    max_capacity: z.coerce.number().int().min(1, "Capacity must be at least 1"),
+    contact_info: z
+      .string()
+      .trim()
+      .min(3, "Contact information is required")
+      .max(300, "Contact info cannot exceed 300 characters"),
+    max_capacity: z.coerce
+      .number()
+      .int("Capacity must be a whole number")
+      .min(1, "Capacity must be at least 1")
+      .max(1000000, "Capacity cannot exceed 1,000,000"),
   })
   .refine((data) => data.end_time > data.start_time, {
     message: "End time must be after start time",
@@ -40,6 +61,7 @@ const eventSchema = z
 
 type EventFormValues = z.infer<typeof eventSchema>;
 type StudioTab = "details" | "landing" | "form" | "tickets" | "publish";
+const VALID_TABS: StudioTab[] = ["details", "landing", "form", "tickets", "publish"];
 
 export function EventStudioPage() {
   const { eventId } = useParams();
@@ -48,9 +70,8 @@ export function EventStudioPage() {
   const navigate = useNavigate();
 
   const initialTabParam = searchParams.get("tab") as StudioTab | null;
-  const validTabs: StudioTab[] = ["details", "landing", "form", "tickets", "publish"];
   const [activeTab, setActiveTab] = useState<StudioTab>(
-    isEditing && initialTabParam && validTabs.includes(initialTabParam)
+    isEditing && initialTabParam && VALID_TABS.includes(initialTabParam)
       ? initialTabParam
       : "details"
   );
@@ -82,33 +103,35 @@ export function EventStudioPage() {
 
   useEffect(() => {
     const tabParam = searchParams.get("tab") as StudioTab | null;
-    if (isEditing && tabParam && validTabs.includes(tabParam)) {
+    if (isEditing && tabParam && VALID_TABS.includes(tabParam)) {
       setActiveTab(tabParam);
     }
   }, [isEditing, searchParams]);
+
+  function syncEventForm(ev: EventSummary) {
+    setEventData(ev);
+    setBannerUrl(ev.banner_url);
+    setLogoUrl(ev.logo_url);
+    reset({
+      name: ev.name,
+      category: ev.category,
+      description: ev.description,
+      event_date: ev.event_date,
+      start_time: ev.start_time.slice(0, 5),
+      end_time: ev.end_time.slice(0, 5),
+      mode: ev.mode,
+      venue: ev.venue,
+      organizer_details: ev.organizer_details,
+      contact_info: ev.contact_info,
+      max_capacity: ev.max_capacity,
+    });
+  }
 
   useEffect(() => {
     if (!eventId) return;
     setLoading(true);
     fetchEvent(eventId)
-      .then((ev) => {
-        setEventData(ev);
-        setBannerUrl(ev.banner_url);
-        setLogoUrl(ev.logo_url);
-        reset({
-          name: ev.name,
-          category: ev.category,
-          description: ev.description,
-          event_date: ev.event_date,
-          start_time: ev.start_time.slice(0, 5),
-          end_time: ev.end_time.slice(0, 5),
-          mode: ev.mode,
-          venue: ev.venue,
-          organizer_details: ev.organizer_details,
-          contact_info: ev.contact_info,
-          max_capacity: ev.max_capacity,
-        });
-      })
+      .then((ev) => syncEventForm(ev))
       .catch((err) => {
         setServerError(err instanceof Error ? err.message : "Failed to load event");
       })
@@ -121,6 +144,12 @@ export function EventStudioPage() {
   ) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const validationErr = validateImageFile(file);
+    if (validationErr) {
+      setServerError(validationErr);
+      e.target.value = "";
+      return;
+    }
     setServerError(null);
     setUploadingField(field);
     try {
@@ -237,7 +266,7 @@ export function EventStudioPage() {
           event={eventData}
           onUpdated={() => {
             if (eventId) {
-              fetchEvent(eventId).then(setEventData).catch(() => {});
+              fetchEvent(eventId).then(syncEventForm).catch(() => {});
             }
           }}
         />

@@ -46,6 +46,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false));
   }, []);
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setStoredToken(null);
+      setOrganization(null);
+    };
+    window.addEventListener("ems:unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("ems:unauthorized", handleUnauthorized);
+  }, []);
+
   const login = useCallback(async (payload: LoginPayload) => {
     const res = await loginOrganization(payload);
     setStoredToken(res.access_token);

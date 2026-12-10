@@ -5,6 +5,7 @@ export type FormValuesMap = Record<string, FormResponseValue>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[+\d][\d\s\-()]{6,25}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isValidPhone(value: string): boolean {
   if (!PHONE_RE.test(value)) return false;
@@ -38,12 +39,27 @@ export function validateDynamicForm(
 
     if (!strVal) continue;
 
+    const maxLen = field.field_type === "long_text" ? 5000 : 500;
+    if (strVal.length > maxLen) {
+      errors[field.field_key] = `${field.label} cannot exceed ${maxLen} characters.`;
+      continue;
+    }
+
     if (field.field_type === "email" && !EMAIL_RE.test(strVal)) {
       errors[field.field_key] = "Please enter a valid email address.";
     } else if (field.field_type === "phone" && !isValidPhone(strVal)) {
-      errors[field.field_key] = "Please enter a valid phone number.";
-    } else if (field.field_type === "number" && Number.isNaN(Number(strVal))) {
+      errors[field.field_key] = "Please enter a valid phone number (7 to 15 digits).";
+    } else if (field.field_type === "number" && !Number.isFinite(Number(strVal))) {
       errors[field.field_key] = "Please enter a valid number.";
+    } else if (
+      (field.field_type === "dropdown" || field.field_type === "radio") &&
+      !field.options.includes(strVal)
+    ) {
+      errors[field.field_key] = `Please choose a valid option for ${field.label}.`;
+    } else if (field.field_type === "date") {
+      if (!ISO_DATE_RE.test(strVal) || Number.isNaN(Date.parse(strVal))) {
+        errors[field.field_key] = "Please enter a valid date (YYYY-MM-DD).";
+      }
     }
   }
 

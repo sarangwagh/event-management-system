@@ -15,6 +15,7 @@ import { resolveMediaUrl } from "@/api/client";
 import { uploadImage } from "@/api/events";
 import { fetchLandingPage, updateLandingPage } from "@/api/landing";
 import { LandingPageRenderer } from "@/components/public/LandingPageRenderer";
+import { validateImageFile } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,7 +46,11 @@ const SECTION_CATALOG: { type: LandingSectionType; label: string }[] = [
 ];
 
 function createDefaultSection(type: LandingSectionType, event: EventSummary): LandingSection {
-  const id = `sec-${type}-${Date.now()}`;
+  const uniqueSuffix =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID().slice(0, 8)
+      : `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const id = `sec-${type}-${uniqueSuffix}`;
   switch (type) {
     case "about":
       return {
@@ -130,6 +135,12 @@ export function LandingPageBuilder({ event }: { event: EventSummary }) {
     file: File,
     onDone: (url: string) => void
   ) {
+    const fileError = validateImageFile(file);
+    if (fileError) {
+      setError(fileError);
+      return;
+    }
+    setError(null);
     try {
       const res = await uploadImage(file, "landing");
       onDone(res.url);
@@ -140,17 +151,40 @@ export function LandingPageBuilder({ event }: { event: EventSummary }) {
 
   async function handleSave() {
     if (!config) return;
-    setSaving(true);
     setError(null);
     setNotice(null);
+
+    if (config.headline.trim().length < 2 || config.headline.trim().length > 250) {
+      setError("Page headline must be between 2 and 250 characters.");
+      return;
+    }
+
+    const hexRe = /^#[0-9a-fA-F]{6}$/;
+    if (
+      !hexRe.test(config.theme_config.primary_color) ||
+      !hexRe.test(config.theme_config.accent_color) ||
+      !hexRe.test(config.theme_config.background_color)
+    ) {
+      setError("Theme colors must be valid 6-digit hex codes (e.g. #2563eb).");
+      return;
+    }
+
+    for (const sec of config.sections) {
+      if (!sec.title.trim()) {
+        setError(`Every section must have a title (check ${sec.type}).`);
+        return;
+      }
+    }
+
+    setSaving(true);
     try {
       const updated = await updateLandingPage(event.id, {
         template_id: config.template_id,
-        headline: config.headline,
-        subheadline: config.subheadline,
-        highlights: config.highlights,
+        headline: config.headline.trim(),
+        subheadline: config.subheadline?.trim() || null,
+        highlights: config.highlights.map((h) => h.trim()).filter(Boolean),
         theme_config: config.theme_config,
-        sections: config.sections,
+        sections: config.sections.map((sec) => ({ ...sec, title: sec.title.trim() })),
       });
       setConfig(updated);
       setNotice("Landing page changes saved.");

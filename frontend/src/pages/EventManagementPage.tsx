@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { copyToClipboard } from "@/lib/utils";
 import type { EventStatus } from "@/types/events";
 import type { EventManagementData, ParticipantRecord } from "@/types/management";
 
@@ -51,6 +52,10 @@ export function EventManagementPage() {
 
   const loadData = useCallback(async () => {
     if (!eventId) return;
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      setError("From Date cannot be later than To Date.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -128,7 +133,11 @@ export function EventManagementPage() {
   async function copyPublicUrl() {
     if (!data) return;
     const url = `${window.location.origin}/event/${data.event.slug}`;
-    await navigator.clipboard.writeText(url);
+    const ok = await copyToClipboard(url);
+    if (!ok) {
+      setError("Clipboard access was blocked; please copy the link from the Public Page button.");
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
