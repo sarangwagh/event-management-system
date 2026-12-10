@@ -56,6 +56,11 @@ export interface RecentRegistration {
   created_at: string;
 }
 
+export interface RegistrationTrendPoint {
+  date: string;
+  count: number;
+}
+
 export interface DashboardStats {
   total_events: number;
   active_events: number;
@@ -63,4 +68,5 @@ export interface DashboardStats {
   upcoming_events: EventSummary[];
   past_events: EventSummary[];
   recent_registrations: RecentRegistration[];
+  registration_trend: RegistrationTrendPoint[];
 }

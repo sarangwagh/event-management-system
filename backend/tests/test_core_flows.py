@@ -285,6 +285,12 @@ def test_core_end_to_end_and_isolation() -> None:
         assert "NIT Pune" in csv_res.text
         assert code1 in csv_res.text
 
+        # Org A dashboard includes 30-day registrations-over-time trend ending today
+        dash_a = client.get("/api/dashboard", headers={"Authorization": f"Bearer {tok_a}"}).json()
+        assert len(dash_a["registration_trend"]) == 30
+        assert dash_a["registration_trend"][-1]["date"] == date.today().isoformat()
+        assert dash_a["registration_trend"][-1]["count"] == 2
+
         # Cross-org management & export blocked
         assert client.get(f"/api/events/{ev_id}/manage", headers={"Authorization": f"Bearer {tok_b}"}).status_code == 403
         assert client.get(f"/api/events/{ev_id}/participants/export", headers={"Authorization": f"Bearer {tok_b}"}).status_code == 403

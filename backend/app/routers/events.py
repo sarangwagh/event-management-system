@@ -19,6 +19,7 @@ from app.schemas.events import (
     EventSummaryOut,
     EventUpdate,
     RecentRegistrationOut,
+    RegistrationTrendPointOut,
 )
 from app.services.registration import get_event_start_local
 from app.services.slug import generate_unique_slug
@@ -218,6 +219,40 @@ def get_dashboard(
         for reg, event_name, ticket_name in recent_rows
     ]
 
+    # Build a continuous 30-day registrations-over-time series scoped strictly to current_org.
+    local_tz = datetime.now().astimezone().tzinfo
+    trend_days = 30
+    start_day = today - timedelta(days=trend_days - 1)
+    window_start_utc = datetime.combine(start_day, time.min, tzinfo=local_tz).astimezone(UTC)
+
+    trend_timestamps = list(
+        db.scalars(
+            select(Registration.created_at)
+            .join(Event, Registration.event_id == Event.id)
+            .where(
+                Event.organization_id == current_org.id,
+                Registration.created_at >= window_start_utc,
+            )
+        )
+    )
+    daily_counts: dict[date, int] = {}
+    for created_at in trend_timestamps:
+        created_local = (
+            created_at.replace(tzinfo=UTC).astimezone(local_tz)
+            if created_at.tzinfo is None
+            else created_at.astimezone(local_tz)
+        )
+        day_key = created_local.date()
+        daily_counts[day_key] = daily_counts.get(day_key, 0) + 1
+
+    registration_trend = [
+        RegistrationTrendPointOut(
+            date=(start_day + timedelta(days=offset)).isoformat(),
+            count=daily_counts.get(start_day + timedelta(days=offset), 0),
+        )
+        for offset in range(trend_days)
+    ]
+
     return DashboardStatsOut(
         total_events=len(events),
         active_events=active_events,
@@ -225,6 +260,7 @@ def get_dashboard(
         upcoming_events=upcoming_events,
         past_events=past_events,
         recent_registrations=recent_registrations,
+        registration_trend=registration_trend,
     )
 
 

@@ -247,6 +247,7 @@ def test_login_logout_revocation_and_full_tenant_isolation() -> None:
         assert dash_b["total_events"] == 0
         assert dash_b["total_registrations"] == 0
         assert dash_b["recent_registrations"] == []
+        assert sum(p["count"] for p in dash_b["registration_trend"]) == 0
         assert "visitor@example.com" not in dash_b_res.text
         assert client.get("/api/events", headers={"Authorization": f"Bearer {tok_b}"}).json() == []
 

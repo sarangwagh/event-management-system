@@ -177,8 +177,15 @@ class RecentRegistrationOut(BaseModel):
     created_at: datetime
 
 
+class RegistrationTrendPointOut(BaseModel):
+    """Single day bucket in the organization's registrations-over-time series."""
+
+    date: str
+    count: int
+
+
 class DashboardStatsOut(BaseModel):
-    """Summary metrics, segmented event lists, and recent registrations."""
+    """Summary metrics, segmented event lists, trend series, and recent registrations."""
 
     total_events: int
     active_events: int
@@ -186,3 +193,4 @@ class DashboardStatsOut(BaseModel):
     upcoming_events: list[EventSummaryOut]
     past_events: list[EventSummaryOut]
     recent_registrations: list[RecentRegistrationOut]
+    registration_trend: list[RegistrationTrendPointOut] = Field(default_factory=list)
