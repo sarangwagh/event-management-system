@@ -1,5 +1,5 @@
 import {
-  ArrowDownRight,
+  ArrowRight,
   Award,
   Calendar,
   CheckCircle2,
@@ -10,7 +10,6 @@ import {
   Sparkles,
   Ticket,
 } from "lucide-react";
-import type { ReactNode } from "react";
 import { resolveMediaUrl } from "@/api/client";
 import type { EventSummary } from "@/types/events";
 import type {
@@ -33,8 +32,10 @@ const FONT_CLASS_MAP: Record<FontFamilyOption, string> = {
 interface LandingPageRendererProps {
   event: EventSummary;
   config: LandingPageConfig;
-  registrationSlot?: ReactNode;
   organizationName?: string;
+  onRegisterClick?: () => void;
+  registerLabel?: string;
+  registerStatusText?: string;
 }
 
 function getInitials(name: string): string {
@@ -273,8 +274,10 @@ function renderSectionBody(section: LandingSection, primaryColor: string, isDark
 export function LandingPageRenderer({
   event,
   config,
-  registrationSlot,
   organizationName,
+  onRegisterClick,
+  registerLabel = "Register Free",
+  registerStatusText,
 }: LandingPageRendererProps) {
   const theme = config.theme_config;
   const primaryColor = theme.primary_color || "#2563eb";
@@ -305,7 +308,7 @@ export function LandingPageRenderer({
           isDark ? "border-slate-800 bg-slate-950/90" : "border-slate-200/80 bg-white/95"
         }`}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             {eventLogo ? (
               <img
@@ -331,14 +334,15 @@ export function LandingPageRenderer({
             </div>
           </div>
 
-          <a
-            href="#registration-panel"
+          <button
+            type="button"
+            onClick={onRegisterClick}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90 sm:text-sm"
             style={{ backgroundColor: primaryColor }}
           >
-            Register Free
-            <ArrowDownRight className="h-3.5 w-3.5" />
-          </a>
+            {registerLabel}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
 
@@ -362,7 +366,7 @@ export function LandingPageRenderer({
           </>
         )}
 
-        <div className="relative mx-auto max-w-6xl px-4 py-12 text-white sm:px-6 sm:py-16">
+        <div className="relative mx-auto max-w-5xl px-4 py-12 text-white sm:px-6 sm:py-16">
           <div className="flex flex-wrap items-center gap-2.5">
             <span
               className="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider text-white shadow-sm"
@@ -414,12 +418,30 @@ export function LandingPageRenderer({
               ))}
             </div>
           )}
+
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onRegisterClick}
+              className="inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold text-white shadow-lg transition-opacity hover:opacity-90 sm:text-base"
+              style={{ backgroundColor: primaryColor }}
+            >
+              <Ticket className="h-4 w-4" />
+              {registerLabel}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            {registerStatusText && (
+              <span className="rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-slate-100 backdrop-blur-sm sm:text-sm">
+                {registerStatusText}
+              </span>
+            )}
+          </div>
         </div>
       </section>
 
-      {/* Main Content + Registration Sidebar */}
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-3">
-        <div className="space-y-9 lg:col-span-2">
+      {/* Main Content */}
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        <div className="space-y-9">
           {enabledSections.length === 0 ? (
             <div className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
               No sections enabled yet. Enable or add sections in the Landing Page Builder.
@@ -436,31 +458,6 @@ export function LandingPageRenderer({
             ))
           )}
         </div>
-
-        <aside id="registration-panel" className="lg:col-span-1">
-          <div className="sticky top-6">
-            {registrationSlot ?? (
-              <div
-                className={`rounded-2xl border p-5 shadow-md ${
-                  isDark ? "border-slate-800 bg-slate-900 text-slate-100" : "bg-white text-slate-900"
-                }`}
-              >
-                <span
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"
-                  style={{ backgroundColor: primaryColor }}
-                >
-                  <Ticket className="h-3.5 w-3.5" />
-                  Free Registration Preview
-                </span>
-                <h3 className="mt-3 text-lg font-bold">Reserve Your Spot</h3>
-                <p className={`mt-1 text-sm ${isDark ? "text-slate-300" : "text-slate-600"}`}>
-                  Visitors will pick an available ticket category and submit your dynamic
-                  registration form here when published.
-                </p>
-              </div>
-            )}
-          </div>
-        </aside>
       </div>
     </div>
   );
