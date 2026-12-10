@@ -121,6 +121,13 @@ export const TicketsBuilder = forwardRef<
     return null;
   }
 
+  function syncSingleCategory(list: TicketCategory[], cap: number): TicketCategory[] {
+    if (list.length === 1) {
+      return [{ ...list[0], quantity: cap }];
+    }
+    return list;
+  }
+
   useEffect(() => {
     setLoading(true);
     fetchTicketsConfig(event.id)
@@ -129,7 +136,7 @@ export const TicketsBuilder = forwardRef<
         setMaxCapacity(data.max_capacity);
         setRegStartLocal(toDateTimeLocal(data.reg_start_at));
         setRegEndLocal(toDateTimeLocal(data.reg_end_at));
-        setCategories(
+        const loaded =
           data.categories.length > 0
             ? data.categories
             : [
@@ -140,8 +147,8 @@ export const TicketsBuilder = forwardRef<
                   registered_count: 0,
                   remaining_seats: data.max_capacity,
                 },
-              ]
-        );
+              ];
+        setCategories(syncSingleCategory(loaded, data.max_capacity));
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load tickets"))
       .finally(() => setLoading(false));
@@ -168,22 +175,25 @@ export const TicketsBuilder = forwardRef<
     setError(null);
     setNotice(null);
 
+    const effectiveCategories = syncSingleCategory(categories, maxCapacity);
     const nextFieldErrors: Record<string, string> = {};
-    const capErr = validateCapacityValue(maxCapacity, categories);
+    const capErr = validateCapacityValue(maxCapacity, effectiveCategories);
     if (capErr) nextFieldErrors.maxCapacity = capErr;
 
     const { startErr, endErr } = validateWindowDates(regStartLocal, regEndLocal);
     if (startErr) nextFieldErrors.regStart = startErr;
     if (endErr) nextFieldErrors.regEnd = endErr;
 
-    categories.forEach((c, idx) => {
-      const nameErr = validateTierName(c.name, idx, categories);
+    effectiveCategories.forEach((c, idx) => {
+      const nameErr = validateTierName(c.name, idx, effectiveCategories);
       if (nameErr) nextFieldErrors[`tier-name-${idx}`] = nameErr;
       if ((c.description ?? "").trim().length > 300) {
         nextFieldErrors[`tier-desc-${idx}`] = "Description cannot exceed 300 characters.";
       }
-      const qtyErr = validateTierQty(c.quantity, c.registered_count);
-      if (qtyErr) nextFieldErrors[`tier-qty-${idx}`] = qtyErr;
+      if (effectiveCategories.length > 1) {
+        const qtyErr = validateTierQty(c.quantity, c.registered_count);
+        if (qtyErr) nextFieldErrors[`tier-qty-${idx}`] = qtyErr;
+      }
     });
 
     setFieldErrors(nextFieldErrors);
@@ -218,7 +228,7 @@ export const TicketsBuilder = forwardRef<
         max_capacity: Number(maxCapacity),
         reg_start_at: startDate.toISOString(),
         reg_end_at: endDate.toISOString(),
-        categories: categories.map((c) => ({
+        categories: effectiveCategories.map((c) => ({
           id: c.id,
           name: c.name.trim(),
           description: c.description?.trim() || null,
@@ -252,7 +262,10 @@ export const TicketsBuilder = forwardRef<
     );
   }
 
-  const totalTierSeats = categories.reduce((sum, c) => sum + (Number(c.quantity) || 0), 0);
+  const isSingleCategory = categories.length === 1;
+  const totalTierSeats = isSingleCategory
+    ? Number(maxCapacity) || 0
+    : categories.reduce((sum, c) => sum + (Number(c.quantity) || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -318,11 +331,19 @@ export const TicketsBuilder = forwardRef<
                 if (raw !== "" && (raw.length > 7 || Number(raw) > 1000000)) return;
                 const val = Number(raw);
                 setMaxCapacity(val);
+                const nextCategories = syncSingleCategory(categories, val);
+                if (categories.length === 1) {
+                  setCategories(nextCategories);
+                  setFieldError("tier-qty-0", null);
+                }
                 if (fieldErrors.maxCapacity) {
-                  setFieldError("maxCapacity", validateCapacityValue(val));
+                  setFieldError("maxCapacity", validateCapacityValue(val, nextCategories));
                 }
               }}
-              onBlur={() => setFieldError("maxCapacity", validateCapacityValue(maxCapacity))}
+              onBlur={() => {
+                const nextCategories = syncSingleCategory(categories, maxCapacity);
+                setFieldError("maxCapacity", validateCapacityValue(maxCapacity, nextCategories));
+              }}
             />
             {fieldErrors.maxCapacity ? (
               <p className="text-xs text-destructive">{fieldErrors.maxCapacity}</p>
@@ -454,7 +475,7 @@ export const TicketsBuilder = forwardRef<
           {categories.map((cat, idx) => (
             <div
               key={cat.id ?? `new-${idx}`}
-              className="grid gap-3 rounded-xl border bg-slate-50 p-4 sm:grid-cols-12 sm:items-end"
+              className="grid gap-3 rounded-xl border bg-slate-50 p-4 sm:grid-cols-12 sm:items-start"
             >
               <div className="space-y-1 sm:col-span-4">
                 <Label>Category Name *</Label>
@@ -514,39 +535,55 @@ export const TicketsBuilder = forwardRef<
               </div>
               <div className="space-y-1 sm:col-span-2">
                 <Label>Quantity *</Label>
-                <Input
-                  type="number"
-                  min={Math.max(1, cat.registered_count)}
-                  max={1000000}
-                  value={cat.quantity}
-                  aria-invalid={Boolean(fieldErrors[`tier-qty-${idx}`])}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    if (raw !== "" && (raw.length > 7 || Number(raw) > 1000000)) return;
-                    const qty = Number(raw);
-                    const next = [...categories];
-                    next[idx] = { ...cat, quantity: qty };
-                    setCategories(next);
-                    if (fieldErrors[`tier-qty-${idx}`]) {
-                      setFieldError(`tier-qty-${idx}`, validateTierQty(qty, cat.registered_count));
-                    }
-                    if (fieldErrors.maxCapacity) {
-                      setFieldError("maxCapacity", validateCapacityValue(maxCapacity, next));
-                    }
-                  }}
-                  onBlur={() => {
-                    setFieldError(
-                      `tier-qty-${idx}`,
-                      validateTierQty(cat.quantity, cat.registered_count)
-                    );
-                    setFieldError("maxCapacity", validateCapacityValue(maxCapacity, categories));
-                  }}
-                />
-                {fieldErrors[`tier-qty-${idx}`] && (
-                  <p className="text-xs text-destructive">{fieldErrors[`tier-qty-${idx}`]}</p>
+                {isSingleCategory ? (
+                  <>
+                    <Input
+                      type="number"
+                      value={maxCapacity}
+                      disabled
+                      className="bg-slate-100 text-slate-600"
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Same as max capacity
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Input
+                      type="number"
+                      min={Math.max(1, cat.registered_count)}
+                      max={1000000}
+                      value={cat.quantity}
+                      aria-invalid={Boolean(fieldErrors[`tier-qty-${idx}`])}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw !== "" && (raw.length > 7 || Number(raw) > 1000000)) return;
+                        const qty = Number(raw);
+                        const next = [...categories];
+                        next[idx] = { ...cat, quantity: qty };
+                        setCategories(next);
+                        if (fieldErrors[`tier-qty-${idx}`]) {
+                          setFieldError(`tier-qty-${idx}`, validateTierQty(qty, cat.registered_count));
+                        }
+                        if (fieldErrors.maxCapacity) {
+                          setFieldError("maxCapacity", validateCapacityValue(maxCapacity, next));
+                        }
+                      }}
+                      onBlur={() => {
+                        setFieldError(
+                          `tier-qty-${idx}`,
+                          validateTierQty(cat.quantity, cat.registered_count)
+                        );
+                        setFieldError("maxCapacity", validateCapacityValue(maxCapacity, categories));
+                      }}
+                    />
+                    {fieldErrors[`tier-qty-${idx}`] && (
+                      <p className="text-xs text-destructive">{fieldErrors[`tier-qty-${idx}`]}</p>
+                    )}
+                  </>
                 )}
               </div>
-              <div className="flex items-center justify-between gap-2 sm:col-span-2 sm:justify-end">
+              <div className="flex h-10 items-center justify-between gap-2 sm:col-span-2 sm:mt-[18px] sm:justify-end">
                 <Badge variant="outline" className="gap-1">
                   <Ticket className="h-3 w-3" />
                   {cat.registered_count} booked
@@ -562,8 +599,14 @@ export const TicketsBuilder = forwardRef<
                       : "Remove tier"
                   }
                   onClick={() => {
-                    const nextCategories = categories.filter((_, i) => i !== idx);
+                    const nextCategories = syncSingleCategory(
+                      categories.filter((_, i) => i !== idx),
+                      maxCapacity
+                    );
                     setCategories(nextCategories);
+                    if (nextCategories.length === 1) {
+                      setFieldError("tier-qty-0", null);
+                    }
                     setFieldError("maxCapacity", validateCapacityValue(maxCapacity, nextCategories));
                   }}
                 >

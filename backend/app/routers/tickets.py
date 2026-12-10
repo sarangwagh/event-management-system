@@ -110,6 +110,12 @@ def update_tickets_config(
                 )
             db.delete(row)
 
+    if len(payload.categories) == 1 and payload.categories[0].quantity != payload.max_capacity:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="When there is only one ticket category, its seat quantity must equal Max Event Capacity.",
+        )
+
     for item in payload.categories:
         if item.id is not None and item.id in existing_by_id:
             row = existing_by_id[item.id]
