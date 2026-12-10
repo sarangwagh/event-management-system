@@ -4,6 +4,8 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { EventStudioPage } from "@/pages/EventStudioPage";
 import { LoginPage } from "@/pages/LoginPage";
+import { PublicEventPage } from "@/pages/PublicEventPage";
+import { RegistrationConfirmationPage } from "@/pages/RegistrationConfirmationPage";
 import { SignupPage } from "@/pages/SignupPage";
 
 function RootRedirect() {
@@ -20,6 +22,11 @@ export default function App() {
           <Route path="/" element={<RootRedirect />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route path="/event/:slug" element={<PublicEventPage />} />
+          <Route
+            path="/event/:slug/confirmation/:registrationCode"
+            element={<RegistrationConfirmationPage />}
+          />
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/events/new" element={<EventStudioPage />} />
