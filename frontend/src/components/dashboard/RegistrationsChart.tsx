@@ -1,5 +1,5 @@
 import { BarChart2, TrendingUp } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { RegistrationTrendPoint } from "@/types/events";
 
@@ -35,14 +35,18 @@ function buildNiceTicks(maxCount: number): { topTick: number; ticks: number[] } 
   };
 }
 
-/** Build a smooth monotone-like cubic SVG path through data points without overshooting below baseline. */
-function buildSmoothAreaPaths(
+/**
+ * Monotone cubic interpolation (Fritsch-Carlson) clamped to the plot bounds so
+ * flat zero runs stay flat and sharp peaks never overshoot below the baseline.
+ */
+function buildMonotonePaths(
   coords: Array<{ x: number; y: number }>,
   baselineY: number,
   padTop: number
 ): { linePath: string; areaPath: string } {
-  if (!coords.length) return { linePath: "", areaPath: "" };
-  if (coords.length === 1) {
+  const n = coords.length;
+  if (n === 0) return { linePath: "", areaPath: "" };
+  if (n === 1) {
     const p = coords[0];
     return {
       linePath: `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`,
@@ -50,23 +54,56 @@ function buildSmoothAreaPaths(
     };
   }
 
+  const dx: number[] = [];
+  const slopes: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const deltaX = Math.max(1e-6, coords[i + 1].x - coords[i].x);
+    dx.push(deltaX);
+    slopes.push((coords[i + 1].y - coords[i].y) / deltaX);
+  }
+
+  const tangents = new Array<number>(n).fill(0);
+  tangents[0] = slopes[0];
+  tangents[n - 1] = slopes[n - 2];
+
+  for (let i = 1; i < n - 1; i++) {
+    if (slopes[i - 1] * slopes[i] <= 0) {
+      tangents[i] = 0;
+    } else {
+      const m = (slopes[i - 1] + slopes[i]) / 2;
+      tangents[i] = m;
+    }
+  }
+
+  // Clamp tangents to preserve monotonicity
+  for (let i = 0; i < n - 1; i++) {
+    if (Math.abs(slopes[i]) < 1e-6) {
+      tangents[i] = 0;
+      tangents[i + 1] = 0;
+    } else {
+      const a = tangents[i] / slopes[i];
+      const b = tangents[i + 1] / slopes[i];
+      const sq = a * a + b * b;
+      if (sq > 9) {
+        const tau = 3 / Math.sqrt(sq);
+        tangents[i] = tau * a * slopes[i];
+        tangents[i + 1] = tau * b * slopes[i];
+      }
+    }
+  }
+
   let line = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
-  for (let i = 0; i < coords.length - 1; i++) {
-    const p0 = coords[Math.max(0, i - 1)];
-    const p1 = coords[i];
-    const p2 = coords[i + 1];
-    const p3 = coords[Math.min(coords.length - 1, i + 2)];
-
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = Math.min(baselineY, Math.max(padTop, p1.y + (p2.y - p0.y) / 6));
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = Math.min(baselineY, Math.max(padTop, p2.y - (p3.y - p1.y) / 6));
-
-    line += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    const cp1x = coords[i].x + h;
+    const cp1y = Math.min(baselineY, Math.max(padTop, coords[i].y + tangents[i] * h));
+    const cp2x = coords[i + 1].x - h;
+    const cp2y = Math.min(baselineY, Math.max(padTop, coords[i + 1].y - tangents[i + 1] * h));
+    line += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${coords[i + 1].x.toFixed(1)} ${coords[i + 1].y.toFixed(1)}`;
   }
 
   const first = coords[0];
-  const last = coords[coords.length - 1];
+  const last = coords[n - 1];
   const area = `${line} L ${last.x.toFixed(1)} ${baselineY} L ${first.x.toFixed(1)} ${baselineY} Z`;
   return { linePath: line, areaPath: area };
 }
@@ -75,6 +112,28 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
   const [range, setRange] = useState<RangeOption>(14);
   const [mode, setMode] = useState<ChartMode>("area");
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(880);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const updateSize = () => {
+      if (el.clientWidth > 0) {
+        setContainerWidth(el.clientWidth);
+      }
+    };
+    updateSize();
+
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(updateSize);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    window.addEventListener("resize", updateSize);
+    return () => window.removeEventListener("resize", updateSize);
+  }, []);
 
   const series = useMemo(() => {
     if (!data.length) return [];
@@ -89,13 +148,15 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
     return { total, maxVal, peakPoint, avg };
   }, [series]);
 
-  const width = 760;
-  const height = 248;
-  const padLeft = 42;
-  const padRight = 20;
-  const padTop = 22;
-  const padBottom = 34;
-  const plotWidth = width - padLeft - padRight;
+  // Exact pixel-matched SVG dimensions so the chart spans 100% edge-to-edge on any screen
+  const width = Math.max(280, Math.round(containerWidth));
+  const isCompact = width < 520;
+  const height = isCompact ? 200 : 230;
+  const padLeft = isCompact ? 30 : 38;
+  const padRight = isCompact ? 14 : 20;
+  const padTop = 18;
+  const padBottom = 30;
+  const plotWidth = Math.max(100, width - padLeft - padRight);
   const plotHeight = height - padTop - padBottom;
   const baselineY = padTop + plotHeight;
 
@@ -120,10 +181,10 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
       const y = padTop + plotHeight - (pt.count / topTick) * plotHeight;
       return { x, y, ...pt };
     });
-  }, [series, mode, plotWidth, plotHeight, topTick]);
+  }, [series, mode, padLeft, plotWidth, plotHeight, topTick]);
 
   const { linePath, areaPath } = useMemo(
-    () => buildSmoothAreaPaths(coords, baselineY, padTop),
+    () => buildMonotonePaths(coords, baselineY, padTop),
     [coords, baselineY, padTop]
   );
 
@@ -135,15 +196,19 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
   const xLabelIndices = useMemo(() => {
     const count = coords.length;
     if (count === 0) return new Set<number>();
-    if (count <= 7) return new Set(coords.map((_, i) => i));
-    const step = count <= 14 ? 2 : 5;
+    const maxLabels = isCompact ? 5 : count <= 14 ? 8 : 7;
+    const step = Math.max(1, Math.ceil((count - 1) / (maxLabels - 1)));
     const set = new Set<number>();
     for (let i = 0; i < count; i += step) {
       set.add(i);
     }
     set.add(count - 1);
+    // Avoid crowding the second-to-last label right against the final label
+    if (count > 2 && set.has(count - 2) && step > 1) {
+      set.delete(count - 2);
+    }
     return set;
-  }, [coords]);
+  }, [coords, isCompact]);
 
   const slotWidth =
     coords.length > 0
@@ -153,7 +218,7 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
           ? plotWidth / (coords.length - 1)
           : plotWidth
       : plotWidth;
-  const barWidth = Math.min(28, Math.max(8, slotWidth * 0.56));
+  const barWidth = Math.min(34, Math.max(6, slotWidth * 0.58));
 
   return (
     <Card className="overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-sm">
@@ -203,7 +268,7 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
               <button
                 type="button"
                 onClick={() => setMode("area")}
-                title="Area chart"
+                title="Line chart"
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
                   mode === "area"
                     ? "bg-slate-900 text-white"
@@ -269,7 +334,7 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
           </div>
         </div>
 
-        {/* Selected point pill for touch & hover clarity */}
+        {/* Interactive Legend / Active Day Pill */}
         <div className="mb-2 flex min-h-[24px] items-center justify-between text-xs">
           {activePoint ? (
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/80 px-3 py-0.5 text-blue-950">
@@ -286,12 +351,12 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
           )}
         </div>
 
-        <div className="relative w-full">
+        <div ref={containerRef} className="relative w-full">
           {activePoint && (
             <div
               className="pointer-events-none absolute top-0 z-10 hidden -translate-x-1/2 rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-white shadow-lg sm:block"
               style={{
-                left: `${Math.min(88, Math.max(12, (activePoint.x / width) * 100))}%`,
+                left: `${Math.min(90, Math.max(10, (activePoint.x / width) * 100))}%`,
               }}
             >
               <div className="font-bold tabular-nums">
@@ -302,8 +367,10 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
           )}
 
           <svg
+            width={width}
+            height={height}
             viewBox={`0 0 ${width} ${height}`}
-            className="h-52 w-full select-none sm:h-64"
+            className="block w-full select-none overflow-visible"
             role="img"
             aria-label="Registrations over time chart"
             onMouseLeave={() => setActiveIdx(null)}
@@ -335,10 +402,11 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
                     strokeWidth={1}
                   />
                   <text
-                    x={padLeft - 10}
-                    y={y + 4.5}
+                    x={padLeft - 8}
+                    y={y + 4}
                     textAnchor="end"
-                    className="fill-slate-400 text-[13px] tabular-nums"
+                    fontSize={11}
+                    className="fill-slate-400 tabular-nums"
                   >
                     {tickVal}
                   </text>
@@ -354,7 +422,7 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
                     d={linePath}
                     fill="none"
                     stroke="#2563eb"
-                    strokeWidth={3}
+                    strokeWidth={2.5}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
@@ -390,20 +458,20 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
               })
             )}
 
-            {/* Nodes, X-axis labels & interactive hover/tap targets */}
+            {/* Nodes, X-axis labels & full-width hover/tap zones */}
             {coords.map((pt, idx) => {
               const isActive = activeIdx === idx;
-              const showDot = mode === "area" && (isActive || pt.count > 0 || coords.length <= 14);
+              const showDot = mode === "area" && (isActive || pt.count > 0);
               return (
                 <g key={pt.date}>
                   {showDot && (
                     <circle
                       cx={pt.x}
                       cy={pt.y}
-                      r={isActive ? 6 : pt.count > 0 ? 4 : 2.5}
-                      fill={isActive || pt.count > 0 ? "#2563eb" : "#94a3b8"}
+                      r={isActive ? 5.5 : 4}
+                      fill="#2563eb"
                       stroke="#ffffff"
-                      strokeWidth={isActive ? 2.5 : 1.75}
+                      strokeWidth={2}
                     />
                   )}
 
@@ -411,17 +479,20 @@ export function RegistrationsChart({ data }: { data: RegistrationTrendPoint[] })
                     <text
                       x={pt.x}
                       y={height - 8}
-                      textAnchor="middle"
-                      className={`text-[12px] ${
+                      textAnchor={
+                        idx === 0 ? "start" : idx === coords.length - 1 ? "end" : "middle"
+                      }
+                      fontSize={11}
+                      className={
                         isActive ? "fill-slate-900 font-semibold" : "fill-slate-400"
-                      }`}
+                      }
                     >
                       {formatShortDate(pt.date)}
                     </text>
                   )}
 
                   <rect
-                    x={pt.x - slotWidth / 2}
+                    x={Math.max(padLeft - 4, pt.x - slotWidth / 2)}
                     y={padTop}
                     width={slotWidth}
                     height={plotHeight + 22}
