@@ -147,6 +147,7 @@ export function PublicEventPage() {
   }
 
   const primaryColor = data.landing_page.theme_config.primary_color || "#2563eb";
+  const accentColor = data.landing_page.theme_config.accent_color || "#0f172a";
   const isDark = data.landing_page.theme_config.appearance === "dark";
   const isOpen = data.availability.is_open;
 
@@ -163,6 +164,7 @@ export function PublicEventPage() {
             aria-modal="true"
             aria-labelledby="register-dialog-title"
             onClick={(e) => e.stopPropagation()}
+            style={{ borderTopWidth: "4px", borderTopColor: accentColor }}
             className={`relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border p-6 shadow-2xl ${
               isDark ? "border-slate-800 bg-slate-900 text-slate-100" : "bg-white text-slate-900"
             }`}

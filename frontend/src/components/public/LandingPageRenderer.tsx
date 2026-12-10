@@ -38,6 +38,16 @@ interface LandingPageRendererProps {
   registerStatusText?: string;
 }
 
+function getContrastTextColor(hex: string): string {
+  const cleaned = hex.replace("#", "");
+  if (!/^[0-9a-fA-F]{6}$/.test(cleaned)) return "#ffffff";
+  const r = parseInt(cleaned.slice(0, 2), 16);
+  const g = parseInt(cleaned.slice(2, 4), 16);
+  const b = parseInt(cleaned.slice(4, 6), 16);
+  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+  return brightness > 155 ? "#0f172a" : "#ffffff";
+}
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "SP";
@@ -45,7 +55,13 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
-function renderSectionBody(section: LandingSection, primaryColor: string, isDark: boolean) {
+function renderSectionBody(
+  section: LandingSection,
+  primaryColor: string,
+  accentColor: string,
+  isDark: boolean
+) {
+  const accentTextColor = getContrastTextColor(accentColor);
   const cardSurface = isDark
     ? "border-slate-800 bg-slate-900/80 text-slate-100"
     : "border-slate-200/90 bg-white text-slate-900 shadow-sm";
@@ -57,7 +73,10 @@ function renderSectionBody(section: LandingSection, primaryColor: string, isDark
       typeof section.content.image_url === "string" ? section.content.image_url : null
     );
     return (
-      <div className={`rounded-2xl border p-6 ${cardSurface}`}>
+      <div
+        className={`rounded-2xl border p-6 ${cardSurface}`}
+        style={{ borderTopWidth: "3px", borderTopColor: accentColor }}
+      >
         <div className={`grid gap-6 ${imgUrl ? "md:grid-cols-2 md:items-center" : ""}`}>
           <p className={`whitespace-pre-line text-sm leading-7 sm:text-base ${mutedText}`}>
             {body || "Details about this event will appear here."}
@@ -87,7 +106,7 @@ function renderSectionBody(section: LandingSection, primaryColor: string, isDark
           <div key={idx} className={`relative rounded-xl border p-4 ${cardSurface}`}>
             <span
               className="absolute -left-[22px] top-5 h-3 w-3 rounded-full ring-4 ring-white"
-              style={{ backgroundColor: primaryColor }}
+              style={{ backgroundColor: accentColor }}
             />
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
               <span
@@ -179,7 +198,10 @@ function renderSectionBody(section: LandingSection, primaryColor: string, isDark
                   className="h-12 w-12 rounded-lg border bg-white object-contain p-1"
                 />
               ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border bg-slate-100 text-slate-600">
+                <div
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border"
+                  style={{ backgroundColor: accentColor, color: accentTextColor }}
+                >
                   <Award className="h-5 w-5" />
                 </div>
               )}
@@ -203,8 +225,8 @@ function renderSectionBody(section: LandingSection, primaryColor: string, isDark
       <div className={`rounded-2xl border p-5 ${cardSurface}`}>
         <div className="flex items-start gap-3.5">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
-            style={{ backgroundColor: primaryColor }}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+            style={{ backgroundColor: accentColor, color: accentTextColor }}
           >
             <MapPin className="h-5 w-5" />
           </div>
@@ -230,9 +252,13 @@ function renderSectionBody(section: LandingSection, primaryColor: string, isDark
     return (
       <div className="space-y-3">
         {items.map((faq, idx) => (
-          <div key={idx} className={`rounded-xl border p-4 ${cardSurface}`}>
+          <div
+            key={idx}
+            className={`rounded-xl border p-4 ${cardSurface}`}
+            style={{ borderLeftWidth: "3px", borderLeftColor: accentColor }}
+          >
             <div className="flex items-start gap-3">
-              <HelpCircle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: primaryColor }} />
+              <HelpCircle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: accentColor }} />
               <div>
                 <h4 className="font-semibold">{faq.question || "Question"}</h4>
                 <p className={`mt-1 text-sm leading-relaxed ${mutedText}`}>{faq.answer}</p>
@@ -253,8 +279,8 @@ function renderSectionBody(section: LandingSection, primaryColor: string, isDark
       <div className={`rounded-2xl border p-5 ${cardSurface}`}>
         <div className="flex items-start gap-3.5">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
-            style={{ backgroundColor: primaryColor }}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+            style={{ backgroundColor: accentColor, color: accentTextColor }}
           >
             <Mail className="h-5 w-5" />
           </div>
@@ -282,6 +308,7 @@ export function LandingPageRenderer({
   const theme = config.theme_config;
   const primaryColor = theme.primary_color || "#2563eb";
   const accentColor = theme.accent_color || "#0f172a";
+  const accentTextColor = getContrastTextColor(accentColor);
   const appearance = theme.appearance || "light";
   const isDark = appearance === "dark";
   const fontClass = FONT_CLASS_MAP[theme.font_family || "inter"];
@@ -300,13 +327,14 @@ export function LandingPageRenderer({
   return (
     <div
       className={`min-h-full ${fontClass} ${isDark ? "text-slate-100" : "text-slate-900"}`}
-      style={{ backgroundColor: pageBg }}
+      style={{ backgroundColor: pageBg, borderTop: `4px solid ${accentColor}` }}
     >
       {/* Top Event Strip */}
       <div
-        className={`border-b px-4 py-3 sm:px-6 ${
-          isDark ? "border-slate-800 bg-slate-950/90" : "border-slate-200/80 bg-white/95"
+        className={`border-b-2 px-4 py-3 sm:px-6 ${
+          isDark ? "bg-slate-950/90" : "bg-white/95"
         }`}
+        style={{ borderBottomColor: accentColor }}
       >
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -374,7 +402,10 @@ export function LandingPageRenderer({
             >
               {event.category}
             </span>
-            <span className="rounded-full border border-white/30 bg-white/10 px-3 py-1 text-xs font-medium capitalize backdrop-blur-sm">
+            <span
+              className="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider shadow-sm"
+              style={{ backgroundColor: accentColor, color: accentTextColor }}
+            >
               {event.mode}
             </span>
           </div>
@@ -410,9 +441,15 @@ export function LandingPageRenderer({
               {config.highlights.map((highlight, idx) => (
                 <div
                   key={idx}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm sm:text-sm"
+                  className="inline-flex items-center gap-1.5 rounded-full border bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm sm:text-sm"
+                  style={{ borderColor: accentColor }}
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span
+                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                    style={{ backgroundColor: accentColor, color: accentTextColor }}
+                  >
+                    <CheckCircle2 className="h-3 w-3" />
+                  </span>
                   <span>{highlight}</span>
                 </div>
               ))}
@@ -449,11 +486,15 @@ export function LandingPageRenderer({
           ) : (
             enabledSections.map((section) => (
               <section key={section.id} className="space-y-3.5">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 shrink-0" style={{ color: primaryColor }} />
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="h-5 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: accentColor }}
+                  />
+                  <Sparkles className="h-4 w-4 shrink-0" style={{ color: accentColor }} />
                   <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{section.title}</h2>
                 </div>
-                {renderSectionBody(section, primaryColor, isDark)}
+                {renderSectionBody(section, primaryColor, accentColor, isDark)}
               </section>
             ))
           )}
