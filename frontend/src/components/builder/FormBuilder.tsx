@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowRight, ArrowUp, Eye, Loader2, Plus, Save, Ticket, Trash2, X } from "lucide-react";
-import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fetchFormFields, saveFormFields } from "@/api/formFields";
 import { fetchLandingPage } from "@/api/landing";
@@ -123,6 +123,8 @@ export const FormBuilder = forwardRef<
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [pendingScrollKey, setPendingScrollKey] = useState<string | null>(null);
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   function setItemError(key: string, msg: string | null) {
     setFieldErrors((prev) => {
@@ -185,6 +187,19 @@ export const FormBuilder = forwardRef<
     };
   }, [event.id, showPreviewModal]);
 
+  useEffect(() => {
+    if (!pendingScrollKey) return;
+    const targetEl = cardRefs.current[pendingScrollKey];
+    if (!targetEl) return;
+    targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    const labelInput = targetEl.querySelector<HTMLInputElement>("input[data-field-label='true']");
+    if (labelInput) {
+      labelInput.focus({ preventScroll: true });
+      labelInput.select();
+    }
+    setPendingScrollKey(null);
+  }, [fields, pendingScrollKey]);
+
   function addCustomField() {
     const keys = new Set(fields.map((f) => f.field_key));
     const key = generateFieldKey("custom_question", keys);
@@ -199,6 +214,7 @@ export const FormBuilder = forwardRef<
         options: [],
       },
     ]);
+    setPendingScrollKey(key);
   }
 
   function addPresetField(preset: Omit<FormFieldConfig, "id" | "order_index">) {
@@ -207,6 +223,7 @@ export const FormBuilder = forwardRef<
       ? generateFieldKey(preset.field_key, keys)
       : preset.field_key;
     setFields([...fields, { ...preset, field_key: key }]);
+    setPendingScrollKey(key);
   }
 
   function updateField(index: number, patch: Partial<FormFieldConfig>) {
@@ -403,7 +420,12 @@ export const FormBuilder = forwardRef<
           fields.map((field, idx) => {
               const needsOptions = ["dropdown", "radio", "checkbox"].includes(field.field_type);
               return (
-                <Card key={`${field.field_key}-${idx}`}>
+                <Card
+                  key={`${field.field_key}-${idx}`}
+                  ref={(el) => {
+                    cardRefs.current[field.field_key] = el;
+                  }}
+                >
                   <CardContent className="space-y-3 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -446,6 +468,7 @@ export const FormBuilder = forwardRef<
                       <div className="space-y-1">
                         <Label>Field Label *</Label>
                         <Input
+                          data-field-label="true"
                           value={field.label}
                           maxLength={200}
                           aria-invalid={Boolean(fieldErrors[`label-${idx}`])}
