@@ -99,7 +99,11 @@ export function PublicEventPage() {
         responses,
       });
       navigate(`/event/${slug}/confirmation/${confirmation.registration_code}`, {
-        state: { confirmation },
+        state: {
+          confirmation,
+          theme: data.landing_page.theme_config,
+          organizationName: data.organization_name,
+        },
       });
     } catch (err) {
       if (err instanceof ApiError) {
