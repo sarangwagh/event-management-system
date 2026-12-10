@@ -165,7 +165,8 @@ function EventCard({ event }: { event: EventSummary }) {
               </Link>
               <Link to={`/events/${event.id}/manage`} className="flex-1 sm:flex-initial">
                 <Button size="sm" className="w-full sm:w-auto">
-                  Manage
+                  <BarChart3 className="h-3.5 w-3.5" />
+                  Stats
                 </Button>
               </Link>
             </div>
