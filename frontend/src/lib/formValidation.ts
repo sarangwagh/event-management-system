@@ -4,7 +4,13 @@ export type FormResponseValue = string | string[];
 export type FormValuesMap = Record<string, FormResponseValue>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^[+\d][\d\s\-()]{6,20}$/;
+const PHONE_RE = /^[+\d][\d\s\-()]{6,25}$/;
+
+function isValidPhone(value: string): boolean {
+  if (!PHONE_RE.test(value)) return false;
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15;
+}
 
 export function validateDynamicForm(
   fields: FormFieldConfig[],
@@ -34,7 +40,7 @@ export function validateDynamicForm(
 
     if (field.field_type === "email" && !EMAIL_RE.test(strVal)) {
       errors[field.field_key] = "Please enter a valid email address.";
-    } else if (field.field_type === "phone" && !PHONE_RE.test(strVal)) {
+    } else if (field.field_type === "phone" && !isValidPhone(strVal)) {
       errors[field.field_key] = "Please enter a valid phone number.";
     } else if (field.field_type === "number" && Number.isNaN(Number(strVal))) {
       errors[field.field_key] = "Please enter a valid number.";

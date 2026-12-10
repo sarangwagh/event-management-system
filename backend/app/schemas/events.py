@@ -1,7 +1,16 @@
 from datetime import date, datetime, time
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.validators import validate_safe_media_url
+
+
+def _strip_required(value: str, min_len: int, field_name: str) -> str:
+    cleaned = value.strip()
+    if len(cleaned) < min_len:
+        raise ValueError(f"{field_name} must be at least {min_len} characters.")
+    return cleaned
 
 
 class EventCreate(BaseModel):
@@ -23,8 +32,19 @@ class EventCreate(BaseModel):
     reg_start_at: datetime | None = None
     reg_end_at: datetime | None = None
 
+    @field_validator("banner_url", "logo_url")
+    @classmethod
+    def check_media_url(cls, value: str | None) -> str | None:
+        return validate_safe_media_url(value)
+
     @model_validator(mode="after")
-    def validate_times(self) -> "EventCreate":
+    def validate_times_and_text(self) -> "EventCreate":
+        self.name = _strip_required(self.name, 3, "Event name")
+        self.description = _strip_required(self.description, 10, "Description")
+        self.category = _strip_required(self.category, 2, "Category")
+        self.venue = _strip_required(self.venue, 2, "Venue")
+        self.organizer_details = _strip_required(self.organizer_details, 2, "Organizer details")
+        self.contact_info = _strip_required(self.contact_info, 3, "Contact info")
         if self.end_time <= self.start_time:
             raise ValueError("End time must be after start time.")
         if self.reg_start_at and self.reg_end_at and self.reg_end_at <= self.reg_start_at:
@@ -51,8 +71,19 @@ class EventUpdate(BaseModel):
     reg_start_at: datetime | None = None
     reg_end_at: datetime | None = None
 
+    @field_validator("banner_url", "logo_url")
+    @classmethod
+    def check_media_url(cls, value: str | None) -> str | None:
+        return validate_safe_media_url(value)
+
     @model_validator(mode="after")
-    def validate_times(self) -> "EventUpdate":
+    def validate_times_and_text(self) -> "EventUpdate":
+        self.name = _strip_required(self.name, 3, "Event name")
+        self.description = _strip_required(self.description, 10, "Description")
+        self.category = _strip_required(self.category, 2, "Category")
+        self.venue = _strip_required(self.venue, 2, "Venue")
+        self.organizer_details = _strip_required(self.organizer_details, 2, "Organizer details")
+        self.contact_info = _strip_required(self.contact_info, 3, "Contact info")
         if self.end_time <= self.start_time:
             raise ValueError("End time must be after start time.")
         if self.reg_start_at and self.reg_end_at and self.reg_end_at <= self.reg_start_at:

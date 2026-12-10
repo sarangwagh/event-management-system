@@ -1,6 +1,5 @@
 from datetime import UTC, date, datetime
 import math
-import re
 import secrets
 from typing import Any
 
@@ -9,13 +8,13 @@ from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.validators import is_valid_phone
 from app.models.event import Event
 from app.models.form_field import FormField
 from app.models.registration import Registration
 from app.models.ticket_category import TicketCategory
 
 _email_adapter = TypeAdapter(EmailStr)
-_PHONE_RE = re.compile(r"^[+\d][\d\s\-()]{6,20}$")
 
 
 def compute_availability(
@@ -99,7 +98,7 @@ def validate_dynamic_responses(
                 field_errors[field.field_key] = "Please enter a valid email address."
                 continue
         elif field.field_type == "phone":
-            if not _PHONE_RE.match(str_val):
+            if not is_valid_phone(str_val):
                 field_errors[field.field_key] = "Please enter a valid phone number."
                 continue
         elif field.field_type == "number":

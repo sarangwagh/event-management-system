@@ -13,13 +13,25 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
 
 const signupSchema = z.object({
-  name: z.string().trim().min(2, "Organization name must be at least 2 characters"),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Organization name must be at least 2 characters")
+    .max(150, "Organization name cannot exceed 150 characters"),
   email: z.string().trim().email("Enter a valid email address"),
   phone: z
     .string()
     .trim()
-    .regex(/^[+\d][\d\s\-()]{6,20}$/, "Enter a valid phone number"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+    .regex(/^[+\d][\d\s\-()]{6,25}$/, "Enter a valid phone number")
+    .refine((val) => {
+      const digits = val.replace(/\D/g, "");
+      return digits.length >= 7 && digits.length <= 15;
+    }, "Phone number must contain 7 to 15 digits"),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password cannot exceed 128 characters")
+    .refine((val) => val.trim().length > 0, "Password cannot be only spaces"),
   description: z.string().trim().max(1000, "Description is too long").optional(),
 });
 
@@ -46,12 +58,29 @@ export function SignupPage() {
 
   function handleLogoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0] ?? null;
-    setLogoFile(file);
     if (file) {
+      const allowed = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowed.includes(file.type)) {
+        setServerError("Logo must be a PNG, JPEG, or WebP image.");
+        e.target.value = "";
+        setLogoFile(null);
+        setLogoPreview(null);
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setServerError("Logo image cannot exceed 5 MB.");
+        e.target.value = "";
+        setLogoFile(null);
+        setLogoPreview(null);
+        return;
+      }
+      setServerError(null);
+      setLogoFile(file);
       const reader = new FileReader();
       reader.onload = () => setLogoPreview(typeof reader.result === "string" ? reader.result : null);
       reader.readAsDataURL(file);
     } else {
+      setLogoFile(null);
       setLogoPreview(null);
     }
   }

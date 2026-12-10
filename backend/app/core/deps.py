@@ -1,12 +1,14 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.event import Event
 from app.models.organization import Organization
+from app.models.revoked_token import RevokedToken
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -25,11 +27,19 @@ def get_current_org(
     try:
         payload = decode_access_token(credentials.credentials)
         org_id = int(payload["sub"])
+        jti = str(payload["jti"])
     except (jwt.PyJWTError, KeyError, TypeError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
         ) from exc
+
+    revoked = db.scalar(select(RevokedToken.jti).where(RevokedToken.jti == jti))
+    if revoked is not None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been logged out",
+        )
 
     org = db.get(Organization, org_id)
     if not org:

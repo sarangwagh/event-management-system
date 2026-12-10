@@ -11,6 +11,18 @@ ALLOWED_IMAGE_TYPES: dict[str, str] = {
     "image/png": ".png",
     "image/webp": ".webp",
 }
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def _matches_image_signature(content: bytes, content_type: str) -> bool:
+    """Verify actual image file magic bytes so spoofed Content-Type headers are rejected."""
+    if content_type == "image/png":
+        return content.startswith(b"\x89PNG\r\n\x1a\n")
+    if content_type == "image/jpeg":
+        return content.startswith(b"\xff\xd8\xff")
+    if content_type == "image/webp":
+        return len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+    return False
 
 
 class StorageProvider(ABC):
@@ -35,6 +47,14 @@ class LocalStorageProvider(StorageProvider):
                 detail="Unsupported image format. Allowed types: JPEG, PNG, WebP.",
             )
 
+        if file.filename:
+            ext = Path(file.filename).suffix.lower()
+            if ext and ext not in ALLOWED_EXTENSIONS:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Unsupported file extension. Allowed extensions: .jpg, .jpeg, .png, .webp.",
+                )
+
         content = await file.read()
         if not content:
             raise HTTPException(
@@ -45,6 +65,11 @@ class LocalStorageProvider(StorageProvider):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Image exceeds maximum size of {settings.MAX_UPLOAD_SIZE_MB} MB.",
+            )
+        if not _matches_image_signature(content, file.content_type):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Uploaded file contents do not match a valid JPEG, PNG, or WebP image.",
             )
 
         safe_folder = "".join(ch for ch in subfolder if ch.isalnum() or ch in ("-", "_")) or "general"

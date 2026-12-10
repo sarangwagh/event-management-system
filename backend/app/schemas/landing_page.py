@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.validators import validate_safe_media_url
+
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -23,6 +25,11 @@ class ThemeConfig(BaseModel):
         if not HEX_COLOR_RE.match(value):
             raise ValueError("Colors must be valid 6-digit hex codes like #2563eb")
         return value
+
+    @field_validator("hero_banner_url")
+    @classmethod
+    def check_hero_banner_url(cls, value: str | None) -> str | None:
+        return validate_safe_media_url(value)
 
 
 class LandingSection(BaseModel):
