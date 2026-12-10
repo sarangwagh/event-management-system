@@ -1,20 +1,26 @@
-import { ArrowDown, ArrowRight, ArrowUp, Loader2, Plus, Save, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Eye, Loader2, Plus, Save, Ticket, Trash2, X } from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
+import { createPortal } from "react-dom";
 import { fetchFormFields, saveFormFields } from "@/api/formFields";
+import { fetchLandingPage } from "@/api/landing";
+import { fetchTicketsConfig } from "@/api/tickets";
 import { DynamicFormFields } from "@/components/public/DynamicFormFields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { FormValuesMap } from "@/lib/formValidation";
+import { useAuth } from "@/hooks/useAuth";
+import { validateSingleField, type FormValuesMap } from "@/lib/formValidation";
 import type { EventSummary } from "@/types/events";
 import {
   FIELD_TYPE_OPTIONS,
   type FormFieldConfig,
   type FormFieldType,
 } from "@/types/formFields";
+import type { LandingPageConfig } from "@/types/landing";
 import type { StudioStepHandle } from "@/types/studio";
+import type { TicketCategory } from "@/types/tickets";
 
 const PRESET_FIELDS: Omit<FormFieldConfig, "id" | "order_index">[] = [
   {
@@ -104,8 +110,14 @@ export const FormBuilder = forwardRef<
   StudioStepHandle,
   { event: EventSummary; onSaveAndNext?: () => void }
 >(function FormBuilder({ event, onSaveAndNext }, ref) {
+  const { organization } = useAuth();
   const [fields, setFields] = useState<FormFieldConfig[]>([]);
   const [previewValues, setPreviewValues] = useState<FormValuesMap>({});
+  const [previewFieldErrors, setPreviewFieldErrors] = useState<Record<string, string>>({});
+  const [previewTickets, setPreviewTickets] = useState<TicketCategory[]>([]);
+  const [previewSelectedTicketId, setPreviewSelectedTicketId] = useState<number | null>(null);
+  const [previewLanding, setPreviewLanding] = useState<LandingPageConfig | null>(null);
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +154,36 @@ export const FormBuilder = forwardRef<
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load form fields"))
       .finally(() => setLoading(false));
   }, [event.id]);
+
+  useEffect(() => {
+    if (!showPreviewModal) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowPreviewModal(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    Promise.all([fetchTicketsConfig(event.id), fetchLandingPage(event.id)])
+      .then(([tickets, landing]) => {
+        setPreviewTickets(tickets.categories);
+        const firstAvailable = tickets.categories.find((c) => c.remaining_seats > 0);
+        setPreviewSelectedTicketId(
+          firstAvailable?.id ?? tickets.categories[0]?.id ?? null
+        );
+        setPreviewLanding(landing);
+      })
+      .catch(() => {});
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [event.id, showPreviewModal]);
 
   function addCustomField() {
     const keys = new Set(fields.map((f) => f.field_key));
@@ -259,9 +301,16 @@ export const FormBuilder = forwardRef<
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={addCustomField}>
-            <Plus className="h-4 w-4" />
-            Add Custom Field
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setPreviewFieldErrors({});
+              setShowPreviewModal(true);
+            }}
+          >
+            <Eye className="h-4 w-4" />
+            Preview Form
           </Button>
           <Button type="button" variant="outline" onClick={handleSave} disabled={saving}>
             {saving ? (
@@ -308,11 +357,23 @@ export const FormBuilder = forwardRef<
         </div>
       )}
 
-      {/* Quick Presets */}
+      {/* Quick Presets & Custom Field Action */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">Quick-Add Common Fields</CardTitle>
-          <CardDescription>Click a preset to insert it into your registration form.</CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
+          <div>
+            <CardTitle className="text-sm font-semibold">Quick-Add Common Fields</CardTitle>
+            <CardDescription>Click a preset or add a blank custom field to the form.</CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={fields.length >= 50}
+            onClick={addCustomField}
+          >
+            <Plus className="h-4 w-4" />
+            Add Custom Field
+          </Button>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           {PRESET_FIELDS.map((preset) => (
@@ -321,6 +382,7 @@ export const FormBuilder = forwardRef<
               type="button"
               variant="outline"
               size="sm"
+              disabled={fields.length >= 50}
               onClick={() => addPresetField(preset)}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -330,17 +392,15 @@ export const FormBuilder = forwardRef<
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Editor Column */}
-        <div className="space-y-4">
-          {fields.length === 0 ? (
-            <Card>
-              <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                No fields configured yet. Add a preset or custom field above.
-              </CardContent>
-            </Card>
-          ) : (
-            fields.map((field, idx) => {
+      <div className="space-y-4">
+        {fields.length === 0 ? (
+          <Card>
+            <CardContent className="py-10 text-center text-sm text-muted-foreground">
+              No fields configured yet. Add a preset or custom field above.
+            </CardContent>
+          </Card>
+        ) : (
+          fields.map((field, idx) => {
               const needsOptions = ["dropdown", "radio", "checkbox"].includes(field.field_type);
               return (
                 <Card key={`${field.field_key}-${idx}`}>
@@ -520,33 +580,166 @@ export const FormBuilder = forwardRef<
               );
             })
           )}
-        </div>
-
-        {/* Live Preview Column */}
-        <div>
-          <Card className="sticky top-20">
-            <CardHeader>
-              <CardTitle className="text-base">Live Form Preview</CardTitle>
-              <CardDescription>
-                Exact appearance of your dynamic fields on the public landing page.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {fields.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No fields to preview.</p>
-              ) : (
-                <DynamicFormFields
-                  fields={fields}
-                  values={previewValues}
-                  onChange={(key, val) =>
-                    setPreviewValues((prev) => ({ ...prev, [key]: val }))
-                  }
-                />
-              )}
-            </CardContent>
-          </Card>
-        </div>
       </div>
+
+      {showPreviewModal &&
+        createPortal(
+          (() => {
+            const primaryColor = previewLanding?.theme_config.primary_color || "#2563eb";
+            const accentColor = previewLanding?.theme_config.accent_color || "#0f172a";
+            const isDark = previewLanding?.theme_config.appearance === "dark";
+
+            return (
+              <div
+                className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+                onClick={() => setShowPreviewModal(false)}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="form-preview-dialog-title"
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ borderTopWidth: "4px", borderTopColor: accentColor }}
+                  className={`relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border p-6 shadow-2xl ${
+                    isDark ? "border-slate-800 bg-slate-900 text-slate-100" : "bg-white text-slate-900"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"
+                        style={{ backgroundColor: primaryColor }}
+                      >
+                        <Ticket className="h-3.5 w-3.5" />
+                        Free Registration
+                      </span>
+                      <Badge variant="outline">Preview Mode</Badge>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Close form preview"
+                      onClick={() => setShowPreviewModal(false)}
+                      className={`rounded-lg p-1.5 transition-colors ${
+                        isDark
+                          ? "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                          : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                      }`}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <h3 id="form-preview-dialog-title" className="mt-3 text-xl font-bold">
+                    Register Now
+                  </h3>
+                  <p className={`mt-1 text-xs ${isDark ? "text-slate-300" : "text-muted-foreground"}`}>
+                    Hosted by {organization?.name || event.organizer_details}
+                  </p>
+
+                  <div className="mt-5 space-y-5">
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Select Ticket Category *</p>
+                      {previewTickets.length === 0 ? (
+                        <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                          Ticket categories configured in Step 4 will appear here.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {previewTickets.map((cat, idx) => {
+                            const selected = previewSelectedTicketId === (cat.id ?? idx);
+                            return (
+                              <label
+                                key={cat.id ?? idx}
+                                className={`flex cursor-pointer items-start justify-between gap-3 rounded-xl border p-3 transition-colors ${
+                                  selected
+                                    ? "border-primary bg-primary/5"
+                                    : isDark
+                                    ? "border-slate-700 hover:border-slate-500"
+                                    : "hover:border-slate-400"
+                                }`}
+                              >
+                                <div className="flex items-start gap-2.5">
+                                  <input
+                                    type="radio"
+                                    name="preview_ticket_category"
+                                    checked={selected}
+                                    onChange={() => setPreviewSelectedTicketId(cat.id ?? idx)}
+                                    className="mt-1 h-4 w-4 accent-primary"
+                                  />
+                                  <div>
+                                    <p className="text-sm font-semibold">{cat.name}</p>
+                                    {cat.description && (
+                                      <p
+                                        className={`text-xs ${
+                                          isDark ? "text-slate-300" : "text-muted-foreground"
+                                        }`}
+                                      >
+                                        {cat.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                                <Badge variant="outline" className="shrink-0">
+                                  {cat.remaining_seats} left
+                                </Badge>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {fields.length === 0 ? (
+                      <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                        No registration fields configured yet.
+                      </p>
+                    ) : (
+                      <DynamicFormFields
+                        fields={fields}
+                        values={previewValues}
+                        errors={previewFieldErrors}
+                        onChange={(key, val) => {
+                          setPreviewValues((prev) => ({ ...prev, [key]: val }));
+                          if (previewFieldErrors[key]) {
+                            const field = fields.find((f) => f.field_key === key);
+                            const msg = field ? validateSingleField(field, val) : null;
+                            setPreviewFieldErrors((prev) => {
+                              const next = { ...prev };
+                              if (msg) next[key] = msg;
+                              else delete next[key];
+                              return next;
+                            });
+                          }
+                        }}
+                        onBlur={(key) => {
+                          const field = fields.find((f) => f.field_key === key);
+                          if (!field) return;
+                          const msg = validateSingleField(field, previewValues[key]);
+                          setPreviewFieldErrors((prev) => {
+                            const next = { ...prev };
+                            if (msg) next[key] = msg;
+                            else delete next[key];
+                            return next;
+                          });
+                        }}
+                      />
+                    )}
+
+                    <Button
+                      type="button"
+                      disabled
+                      className="w-full text-white opacity-80"
+                      style={{ backgroundColor: primaryColor }}
+                    >
+                      Submission Disabled in Preview
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })(),
+          document.body
+        )}
       {onSaveAndNext && (
         <div className="flex flex-wrap justify-end gap-3 pt-2">
           <Button type="button" variant="outline" onClick={handleSave} disabled={saving}>
