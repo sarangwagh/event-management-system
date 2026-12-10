@@ -329,6 +329,9 @@ export function PublicEventPage() {
         event={data.event}
         config={data.landing_page}
         organizationName={data.organization_name}
+        organizationLogoUrl={data.organization_logo_url}
+        ticketCategories={data.ticket_categories}
+        isRegistrationOpen={isOpen}
         onRegisterClick={() => {
           setSubmitError(null);
           setRegisterModalOpen(true);

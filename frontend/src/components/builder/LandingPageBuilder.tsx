@@ -981,6 +981,9 @@ export const LandingPageBuilder = forwardRef<
                   event={event}
                   config={config}
                   organizationName={organization?.name}
+                  organizationLogoUrl={organization?.logo_url}
+                  ticketCategories={previewTickets}
+                  isRegistrationOpen
                   onRegisterClick={() => setShowPreviewRegisterModal(true)}
                   registerLabel="Register Free"
                   registerStatusText="Preview Mode"
