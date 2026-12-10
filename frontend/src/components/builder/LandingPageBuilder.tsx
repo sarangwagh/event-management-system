@@ -11,7 +11,6 @@ import {
   Save,
   Smartphone,
   Tablet,
-  Ticket,
   Trash2,
   X,
 } from "lucide-react";
@@ -22,8 +21,8 @@ import { uploadImage } from "@/api/events";
 import { fetchFormFields } from "@/api/formFields";
 import { fetchLandingPage, updateLandingPage } from "@/api/landing";
 import { fetchTicketsConfig } from "@/api/tickets";
-import { DynamicFormFields } from "@/components/public/DynamicFormFields";
 import { LandingPageRenderer } from "@/components/public/LandingPageRenderer";
+import { RegistrationDialogModal } from "@/components/public/RegistrationDialogModal";
 import { useAuth } from "@/hooks/useAuth";
 import type { FormValuesMap } from "@/lib/formValidation";
 import { validateImageFile } from "@/lib/utils";
@@ -234,6 +233,7 @@ export const LandingPageBuilder = forwardRef<
   const [config, setConfig] = useState<LandingPageConfig | null>(null);
   const [previewFields, setPreviewFields] = useState<FormFieldConfig[]>([]);
   const [previewTickets, setPreviewTickets] = useState<TicketCategory[]>([]);
+  const [previewSelectedTicketId, setPreviewSelectedTicketId] = useState<number | null>(null);
   const [previewValues, setPreviewValues] = useState<FormValuesMap>({});
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [loading, setLoading] = useState(true);
@@ -306,6 +306,10 @@ export const LandingPageBuilder = forwardRef<
       .then(([fields, tickets]) => {
         setPreviewFields(fields);
         setPreviewTickets(tickets.categories);
+        const firstAvailable = tickets.categories.find((c) => c.remaining_seats > 0);
+        setPreviewSelectedTicketId(
+          firstAvailable?.id ?? tickets.categories[0]?.id ?? null
+        );
       })
       .catch(() => { });
 
@@ -991,91 +995,25 @@ export const LandingPageBuilder = forwardRef<
               </div>
             </div>
 
-            {showPreviewRegisterModal && (
-              <div
-                className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
-                onClick={() => setShowPreviewRegisterModal(false)}
-              >
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  onClick={(e) => e.stopPropagation()}
-                  style={{
-                    borderTopWidth: "4px",
-                    borderTopColor: config.theme_config.accent_color || "#0f172a",
-                  }}
-                  className={`max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border p-6 shadow-2xl ${
-                    config.theme_config.appearance === "dark"
-                      ? "border-slate-800 bg-slate-900 text-slate-100"
-                      : "bg-white text-slate-900"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"
-                        style={{ backgroundColor: config.theme_config.primary_color || "#2563eb" }}
-                      >
-                        <Ticket className="h-3.5 w-3.5" />
-                        Free Registration
-                      </span>
-                      <Badge variant="outline">Preview Mode</Badge>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Close registration preview"
-                      onClick={() => setShowPreviewRegisterModal(false)}
-                      className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <h3 className="mt-3 text-lg font-bold">Register Now</h3>
-
-                  <div className="mt-4 space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Ticket Categories ({previewTickets.length})
-                    </p>
-                    {previewTickets.length === 0 ? (
-                      <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-                        Ticket categories configured in Step 2 will appear here.
-                      </p>
-                    ) : (
-                      previewTickets.map((tier, idx) => (
-                        <div
-                          key={tier.id ?? idx}
-                          className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
-                        >
-                          <span className="font-medium">{tier.name}</span>
-                          <Badge variant="outline">{tier.remaining_seats} left</Badge>
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  {previewFields.length > 0 && (
-                    <div className="mt-4 space-y-3 border-t pt-4">
-                      <DynamicFormFields
-                        fields={previewFields}
-                        values={previewValues}
-                        onChange={(k, v) =>
-                          setPreviewValues((prev) => ({ ...prev, [k]: v }))
-                        }
-                      />
-                    </div>
-                  )}
-
-                  <Button
-                    type="button"
-                    disabled
-                    className="mt-5 w-full text-white opacity-80"
-                    style={{ backgroundColor: config.theme_config.primary_color || "#2563eb" }}
-                  >
-                    Submission Disabled in Preview
-                  </Button>
-                </div>
-              </div>
-            )}
+            <RegistrationDialogModal
+              open={showPreviewRegisterModal}
+              onClose={() => setShowPreviewRegisterModal(false)}
+              previewMode
+              zIndexClass="z-[110]"
+              event={event}
+              organizationName={organization?.name || event.organizer_details}
+              primaryColor={config.theme_config.primary_color || "#2563eb"}
+              accentColor={config.theme_config.accent_color || "#0f172a"}
+              isDark={config.theme_config.appearance === "dark"}
+              ticketCategories={previewTickets}
+              selectedTicketId={previewSelectedTicketId}
+              onSelectTicket={setPreviewSelectedTicketId}
+              formFields={previewFields}
+              values={previewValues}
+              onChange={(k, v) =>
+                setPreviewValues((prev) => ({ ...prev, [k]: v }))
+              }
+            />
           </div>,
           document.body
         )}
