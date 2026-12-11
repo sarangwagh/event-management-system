@@ -719,17 +719,18 @@ export function EventManagementPage() {
                                   event!.id,
                                   String(entry.value),
                                   entry.file_name ?? undefined
-                                ).catch((err) =>
-                                  setError(
+                                ).catch((err) => {
+                                  const msg =
                                     err instanceof Error
                                       ? err.message
-                                      : "Failed to open participant attachment"
-                                  )
-                                );
+                                      : "Failed to download participant attachment";
+                                  setError(msg);
+                                  setSelectedParticipant(null);
+                                });
                               }}
                             >
                               <Download className="h-3.5 w-3.5" />
-                              View File
+                              Download File
                             </Button>
                           </div>
                         ) : (

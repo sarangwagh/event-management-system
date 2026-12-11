@@ -60,18 +60,24 @@ export async function openProtectedRegistrationFile(
     }
   );
   if (!response.ok) {
-    throw new ApiError("Unable to load attachment.", response.status);
+    let message = "Unable to download attachment.";
+    try {
+      const errBody = (await response.json()) as { detail?: unknown };
+      if (typeof errBody.detail === "string" && errBody.detail.trim()) {
+        message = errBody.detail;
+      }
+    } catch {
+      // Ignore non-JSON error responses.
+    }
+    throw new ApiError(message, response.status);
   }
   const blob = await response.blob();
   const objectUrl = URL.createObjectURL(blob);
-  const opened = window.open(objectUrl, "_blank", "noopener,noreferrer");
-  if (!opened) {
-    const anchor = document.createElement("a");
-    anchor.href = objectUrl;
-    anchor.download = downloadName || fileRef;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-  }
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = downloadName || fileRef;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
