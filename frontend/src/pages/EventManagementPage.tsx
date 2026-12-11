@@ -334,7 +334,12 @@ export function EventManagementPage() {
                     </Button>
                     <Button
                       size="sm"
-                      variant={event.registrations_open ? "secondary" : "default"}
+                      variant={event.registrations_open ? "outline" : "default"}
+                      className={
+                        event.registrations_open
+                          ? "border-amber-300 bg-amber-50 text-amber-900 hover:border-amber-400 hover:bg-amber-100 hover:text-amber-950"
+                          : undefined
+                      }
                       disabled={actionBusy}
                       onClick={() =>
                         handleStatusAction({ registrations_open: !event.registrations_open })
