@@ -30,6 +30,7 @@ app = FastAPI(title=settings.PROJECT_NAME, version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
+    allow_origin_regex=r"^https://eventcraft-web(-[a-z0-9]+)?\.onrender\.com$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -43,7 +43,7 @@ class Settings(BaseSettings):
         """Ensure Neon/cloud postgres:// or postgresql:// URLs use psycopg v3 driver."""
         if not isinstance(value, str):
             return value
-        trimmed = value.strip()
+        trimmed = value.strip().strip('"').strip("'")
         if trimmed.startswith("postgres://"):
             return f"postgresql+psycopg://{trimmed[len('postgres://'):]}"
         if trimmed.startswith("postgresql://"):
@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         origins: list[str] = []
         for raw in self.CORS_ORIGINS.split(","):
-            origin = raw.strip().rstrip("/")
+            origin = raw.strip().strip('"').strip("'").rstrip("/")
             if not origin:
                 continue
             if not origin.startswith(("http://", "https://")):
