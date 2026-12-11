@@ -1,9 +1,3 @@
-databases:
-  - name: eventcraft-db
-    databaseName: ems_db
-    user: ems_user
-    plan: free
-
 services:
   - type: web
     name: eventcraft-api
@@ -17,9 +11,9 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.2
       - key: DATABASE_URL
-        fromDatabase:
-          name: eventcraft-db
-          property: connectionString
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: JWT_ALGORITHM

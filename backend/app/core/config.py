@@ -18,6 +18,7 @@ class Settings(BaseSettings):
 
     PROJECT_NAME: str = "Event Management & Registration Platform"
     DATABASE_URL: str = "postgresql+psycopg://ems_user:ems_password@localhost:5434/ems_db"
+    DATABASE_URL_UNPOOLED: str = ""
 
     JWT_SECRET_KEY: str = "dev-only-change-before-deploy-9b8c7d6e5f4a3b2c1d0e"
     JWT_ALGORITHM: str = "HS256"
@@ -36,10 +37,10 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     EMAIL_FROM: str = "noreply@eventplatform.local"
 
-    @field_validator("DATABASE_URL", mode="before")
+    @field_validator("DATABASE_URL", "DATABASE_URL_UNPOOLED", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
-        """Ensure Render/cloud postgres:// or postgresql:// URLs use psycopg v3 driver."""
+        """Ensure Neon/cloud postgres:// or postgresql:// URLs use psycopg v3 driver."""
         if not isinstance(value, str):
             return value
         trimmed = value.strip()
@@ -48,6 +49,11 @@ class Settings(BaseSettings):
         if trimmed.startswith("postgresql://"):
             return f"postgresql+psycopg://{trimmed[len('postgresql://'):]}"
         return trimmed
+
+    @property
+    def migration_database_url(self) -> str:
+        """Prefer Neon direct/unpooled connection for Alembic schema migrations."""
+        return self.DATABASE_URL_UNPOOLED or self.DATABASE_URL
 
     @property
     def cors_origins_list(self) -> list[str]:

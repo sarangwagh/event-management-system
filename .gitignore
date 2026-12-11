@@ -31,3 +31,4 @@ AGENTS.md
 *.log
 
 *.tsbuildinfo
+.neon
