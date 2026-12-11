@@ -202,6 +202,23 @@ npm run build
 
 ---
 
+## Deploying to Render
+
+This repository includes a Render Blueprint ([render.yaml](render.yaml)) that provisions:
+1. **`eventcraft-db`** — Managed PostgreSQL database
+2. **`eventcraft-api`** — FastAPI web service (`backend/`) running `alembic upgrade head`, optional idempotent demo seeding (`AUTO_SEED_DEMO=true`), and `uvicorn`
+3. **`eventcraft-web`** — Vite static site (`frontend/dist`) with SPA rewrite rules (`/* -> /index.html`) and `VITE_API_BASE_URL` automatically wired to `eventcraft-api`
+
+### Blueprint Deploy Steps
+1. Push this repository to GitHub and in the Render Dashboard choose **New -> Blueprint**, then select the repo.
+2. During Blueprint setup (or right after the first deploy), set the following environment variables on **`eventcraft-api`**:
+   - `CORS_ORIGINS`: Your deployed frontend URL (e.g. `https://eventcraft-web.onrender.com`)
+   - `FRONTEND_URL`: Your deployed frontend URL (e.g. `https://eventcraft-web.onrender.com`)
+   - *(Optional for live emails)* `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and verified `EMAIL_FROM`
+3. Note on Render Free instances: local disk storage (`backend/uploads/` and `backend/private_uploads/`) is ephemeral across restarts/redeploys unless a Render Persistent Disk or a cloud `StorageProvider` (S3/Cloudinary) is attached.
+
+---
+
 ## Test Credentials
 
 After running `python -m app.seed`, sign in at `http://localhost:5173/login`:

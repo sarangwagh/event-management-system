@@ -1,4 +1,5 @@
 from pathlib import Path
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolve the monorepo root so backend/.env or root .env both work seamlessly.
@@ -35,9 +36,30 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     EMAIL_FROM: str = "noreply@eventplatform.local"
 
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        """Ensure Render/cloud postgres:// or postgresql:// URLs use psycopg v3 driver."""
+        if not isinstance(value, str):
+            return value
+        trimmed = value.strip()
+        if trimmed.startswith("postgres://"):
+            return f"postgresql+psycopg://{trimmed[len('postgres://'):]}"
+        if trimmed.startswith("postgresql://"):
+            return f"postgresql+psycopg://{trimmed[len('postgresql://'):]}"
+        return trimmed
+
     @property
     def cors_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        origins: list[str] = []
+        for raw in self.CORS_ORIGINS.split(","):
+            origin = raw.strip().rstrip("/")
+            if not origin:
+                continue
+            if not origin.startswith(("http://", "https://")):
+                origin = f"https://{origin}"
+            origins.append(origin)
+        return origins
 
     @property
     def upload_path(self) -> Path:

@@ -1,5 +1,13 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:8000";
+function resolveApiBaseUrl(raw?: string): string {
+  const trimmed = raw?.trim().replace(/\/$/, "");
+  if (!trimmed) return "http://localhost:8000";
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+  return `https://${trimmed}`;
+}
+
+const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 
 const TOKEN_STORAGE_KEY = "ems_access_token";
 
