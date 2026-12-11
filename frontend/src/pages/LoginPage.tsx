@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Eye, EyeOff, Loader2, LockKeyhole, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, KeyRound, Loader2, LockKeyhole, Mail, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useNavigate } from "react-router-dom";
@@ -12,6 +12,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
+
+const DEMO_EMAIL = "demo@campustech.org";
+const DEMO_PASSWORD = "DemoPassword123!";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
@@ -28,6 +31,7 @@ export function LoginPage() {
 
   const {
     register,
+    setValue,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
@@ -38,6 +42,12 @@ export function LoginPage() {
 
   if (organization) {
     return <Navigate to="/dashboard" replace />;
+  }
+
+  function handleFillDemo() {
+    setServerError(null);
+    setValue("email", DEMO_EMAIL, { shouldValidate: true, shouldDirty: true });
+    setValue("password", DEMO_PASSWORD, { shouldValidate: true, shouldDirty: true });
   }
 
   async function onSubmit(values: LoginFormValues) {
@@ -145,7 +155,32 @@ export function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
+          {/* Recruiter / Reviewer Demo Shortcut */}
+          <div className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-950">
+                  <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                  Recruiter Demo Account
+                </p>
+                <p className="text-[11px] text-indigo-800/80">
+                  {DEMO_EMAIL} · {DEMO_PASSWORD}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleFillDemo}
+                className="h-8 border-indigo-200 bg-white text-xs font-semibold text-indigo-700 hover:bg-indigo-100/70 hover:text-indigo-900"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                Fill Demo Credentials
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-5 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
             New organization?{" "}
             <Link to="/signup" className="font-semibold text-primary hover:underline">
               Create an account
