@@ -58,4 +58,4 @@ services:
         fromService:
           type: web
           name: eventcraft-api
-          property: host
+          envVarKey: RENDER_EXTERNAL_URL
