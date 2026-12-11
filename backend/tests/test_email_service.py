@@ -93,3 +93,10 @@ def test_send_confirmation_email_renders_custom_branding_and_escapes_html(
 
     assert "Free Pass" in text_content
     assert "Thu, Jul 15, 2027" in text_content
+
+    # Standard (non-micro) QR code for short alphanumeric codes: Version 1 (21 + 2*3)*6 = 162px square
+    qr_png = email_service._generate_ticket_qr_png("REG-FA2A66FBC5")
+    assert qr_png[:8] == b"\x89PNG\r\n\x1a\n"
+    width = int.from_bytes(qr_png[16:20], "big")
+    height = int.from_bytes(qr_png[20:24], "big")
+    assert width == height == 162

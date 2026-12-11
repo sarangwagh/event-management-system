@@ -39,13 +39,13 @@ def _format_display_date(raw_date: str) -> str:
 
 
 def _generate_ticket_qr_png(registration_code: str) -> bytes:
-    """Render a compact, scannable PNG QR code encoding only the ticket registration code."""
+    """Render a standard (non-micro) scannable PNG QR code encoding the registration code."""
     buffer = io.BytesIO()
-    segno.make(registration_code, error="m").save(
+    segno.make(registration_code, error="m", micro=False).save(
         buffer,
         kind="png",
         scale=6,
-        border=2,
+        border=3,
         dark="#0f172a",
         light="#ffffff",
     )
