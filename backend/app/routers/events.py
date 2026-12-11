@@ -23,6 +23,7 @@ from app.schemas.events import (
 )
 from app.services.registration import get_event_start_local
 from app.services.slug import generate_unique_slug
+from app.services.storage import storage_provider
 
 router = APIRouter(prefix="/api", tags=["events"])
 
@@ -542,5 +543,7 @@ def delete_event(
     db: Session = Depends(get_db),
 ) -> None:
     """Delete an owned event and its associated configuration/registrations."""
+    event_id = event.id
     db.delete(event)
     db.commit()
+    storage_provider.delete_event_documents(event_id)

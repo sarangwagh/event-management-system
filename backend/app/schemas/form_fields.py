@@ -13,6 +13,7 @@ FieldType = Literal[
     "radio",
     "checkbox",
     "date",
+    "file_upload",
 ]
 
 FIELD_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,95}$")

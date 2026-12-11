@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime, time, timedelta
+import io
 import uuid
 
 from fastapi.testclient import TestClient
@@ -7,6 +8,7 @@ from sqlalchemy import delete
 from app.core.database import SessionLocal
 from app.main import app
 from app.models.organization import Organization
+from app.services.storage import storage_provider
 
 client = TestClient(app)
 
@@ -820,4 +822,183 @@ def test_registration_closes_on_all_lifecycle_and_capacity_triggers() -> None:
     finally:
         with SessionLocal() as db:
             db.execute(delete(Organization).where(Organization.email == email))
+            db.commit()
+
+
+def test_form_file_upload_strict_pdf_or_image_5mb_and_privacy() -> None:
+    suffix = uuid.uuid4().hex[:6]
+    owner_email = f"upload-owner-{suffix}@example.com"
+    other_email = f"upload-other-{suffix}@example.com"
+    now_utc = datetime.now(UTC)
+    ev_id: int | None = None
+
+    try:
+        owner_tok = client.post(
+            "/api/auth/signup",
+            data={
+                "name": "Upload Owner Org",
+                "email": owner_email,
+                "phone": "+91 9876543210",
+                "password": "Password123!",
+            },
+        ).json()["access_token"]
+        other_tok = client.post(
+            "/api/auth/signup",
+            data={
+                "name": "Other Org",
+                "email": other_email,
+                "phone": "+91 9876543211",
+                "password": "Password123!",
+            },
+        ).json()["access_token"]
+        owner_headers = {"Authorization": f"Bearer {owner_tok}"}
+        other_headers = {"Authorization": f"Bearer {other_tok}"}
+
+        ev = client.post(
+            "/api/events",
+            json={
+                "name": f"File Upload Event {suffix}",
+                "description": "Testing strict PDF/image 5MB upload field.",
+                "category": "Tech",
+                "event_date": (date.today() + timedelta(days=5)).isoformat(),
+                "start_time": "10:00:00",
+                "end_time": "17:00:00",
+                "venue": "Main Hall",
+                "mode": "offline",
+                "organizer_details": "Owner Org",
+                "contact_info": "owner@example.com",
+            },
+            headers=owner_headers,
+        ).json()
+        ev_id = ev["id"]
+        slug = ev["slug"]
+
+        assert (
+            client.put(
+                f"/api/events/{ev_id}/form-fields",
+                json={
+                    "fields": [
+                        {"field_key": "full_name", "label": "Full Name", "field_type": "short_text", "is_required": True},
+                        {"field_key": "email", "label": "Email", "field_type": "email", "is_required": True},
+                        {"field_key": "resume_doc", "label": "Resume / ID", "field_type": "file_upload", "is_required": True},
+                    ]
+                },
+                headers=owner_headers,
+            ).status_code
+            == 200
+        )
+
+        tkt = client.put(
+            f"/api/events/{ev_id}/tickets",
+            json={
+                "max_capacity": 10,
+                "reg_start_at": datetime.now()
+                .astimezone()
+                .replace(hour=0, minute=0, second=0, microsecond=0)
+                .isoformat(),
+                "reg_end_at": (now_utc + timedelta(days=2)).isoformat(),
+                "categories": [{"name": "Standard", "quantity": 10}],
+            },
+            headers=owner_headers,
+        ).json()
+        tier_id = tkt["categories"][0]["id"]
+
+        client.patch(
+            f"/api/events/{ev_id}/status",
+            json={"status": "published", "registrations_open": True},
+            headers=owner_headers,
+        )
+
+        # Reject non-PDF/non-image file types, spoofed headers, and >5 MB files
+        assert (
+            client.post(
+                f"/api/public/events/{slug}/upload",
+                files={"file": ("notes.txt", io.BytesIO(b"hello world"), "text/plain")},
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                f"/api/public/events/{slug}/upload",
+                files={"file": ("spoof.pdf", io.BytesIO(b"not actually a pdf"), "application/pdf")},
+            ).status_code
+            == 400
+        )
+        oversized_pdf = b"%PDF-1.4\n" + (b"0" * (5 * 1024 * 1024 + 10))
+        assert (
+            client.post(
+                f"/api/public/events/{slug}/upload",
+                files={"file": ("huge.pdf", io.BytesIO(oversized_pdf), "application/pdf")},
+            ).status_code
+            == 400
+        )
+
+        # Reject forged file reference during registration submission
+        assert (
+            client.post(
+                f"/api/public/events/{slug}/register",
+                json={
+                    "ticket_category_id": tier_id,
+                    "responses": {
+                        "full_name": "Forger",
+                        "email": "forger@example.com",
+                        "resume_doc": "../secret.pdf",
+                    },
+                },
+            ).status_code
+            == 422
+        )
+
+        # Accept valid PDF <= 5 MB and valid image
+        valid_pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"
+        up_pdf = client.post(
+            f"/api/public/events/{slug}/upload",
+            files={"file": ("resume.pdf", io.BytesIO(valid_pdf), "application/pdf")},
+        )
+        assert up_pdf.status_code == 200
+        file_ref = up_pdf.json()["file_ref"]
+        file_name = up_pdf.json()["file_name"]
+        assert file_name == "resume.pdf"
+
+        tiny_png = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00"
+            b"\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        up_img = client.post(
+            f"/api/public/events/{slug}/upload",
+            files={"file": ("id.png", io.BytesIO(tiny_png), "image/png")},
+        )
+        assert up_img.status_code == 200
+
+        # Submit registration with valid uploaded PDF reference
+        reg_res = client.post(
+            f"/api/public/events/{slug}/register",
+            json={
+                "ticket_category_id": tier_id,
+                "responses": {
+                    "full_name": "Candidate A",
+                    "email": "candidate@example.com",
+                    "resume_doc": f"{file_ref}|{file_name}",
+                },
+            },
+        )
+        assert reg_res.status_code == 201
+        assert reg_res.json()["form_responses"]["resume_doc"]["value"] == file_ref
+        assert reg_res.json()["form_responses"]["resume_doc"]["file_name"] == "resume.pdf"
+
+        # Private attachment cannot be accessed unauthenticated or by another org
+        assert client.get(f"/api/events/{ev_id}/files/{file_ref}").status_code == 401
+        assert client.get(f"/api/events/{ev_id}/files/{file_ref}", headers=other_headers).status_code == 403
+
+        # Owning org can fetch private attachment safely with nosniff header
+        owner_dl = client.get(f"/api/events/{ev_id}/files/{file_ref}", headers=owner_headers)
+        assert owner_dl.status_code == 200
+        assert owner_dl.headers.get("x-content-type-options") == "nosniff"
+        assert owner_dl.content == valid_pdf
+    finally:
+        if ev_id is not None:
+            storage_provider.delete_event_documents(ev_id)
+        with SessionLocal() as db:
+            db.execute(delete(Organization).where(Organization.email.in_([owner_email, other_email])))
             db.commit()

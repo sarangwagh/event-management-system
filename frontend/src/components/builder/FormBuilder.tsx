@@ -87,6 +87,14 @@ const PRESET_FIELDS: Omit<FormFieldConfig, "id" | "order_index">[] = [
     placeholder: "City, State, Postal Code",
     options: [],
   },
+  {
+    field_key: "document_upload",
+    label: "ID Proof / Resume (PDF or Image)",
+    field_type: "file_upload",
+    is_required: false,
+    placeholder: null,
+    options: [],
+  },
 ];
 
 function generateFieldKey(label: string, existingKeys: Set<string>): string {
@@ -534,7 +542,11 @@ export const FormBuilder = forwardRef<
                         <Input
                           value={field.placeholder ?? ""}
                           maxLength={250}
-                          disabled={needsOptions || field.field_type === "date"}
+                          disabled={
+                            needsOptions ||
+                            field.field_type === "date" ||
+                            field.field_type === "file_upload"
+                          }
                           aria-invalid={Boolean(fieldErrors[`placeholder-${idx}`])}
                           placeholder="Hint text shown inside input"
                           onChange={(e) => {

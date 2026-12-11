@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -21,6 +21,7 @@ from app.schemas.public import (
 from app.schemas.tickets import TicketCategoryOut
 from app.services.email import send_registration_confirmation_email
 from app.services.registration import compute_availability, register_participant_atomic
+from app.services.storage import storage_provider
 
 router = APIRouter(prefix="/api/public/events", tags=["public"])
 
@@ -146,3 +147,45 @@ def register_for_event(
         form_responses=registration.form_responses,
         created_at=registration.created_at,
     )
+
+
+@router.post("/{slug}/upload")
+async def upload_registration_document(
+    slug: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> dict[str, str | int]:
+    """Validate and privately store a participant PDF/image attachment (max 5 MB)."""
+    event = db.scalar(select(Event).where(Event.slug == slug))
+    if not event or event.status == "draft":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found or not published.",
+        )
+
+    categories = list(
+        db.scalars(select(TicketCategory).where(TicketCategory.event_id == event.id))
+    )
+    total_registrations = (
+        db.scalar(select(func.count(Registration.id)).where(Registration.event_id == event.id)) or 0
+    )
+    is_open, _code, msg = compute_availability(event, total_registrations, categories)
+    if not is_open:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=msg)
+
+    has_file_field = db.scalar(
+        select(FormField.id).where(
+            FormField.event_id == event.id,
+            FormField.field_type == "file_upload",
+        )
+    )
+    if has_file_field is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This event registration form does not accept file attachments.",
+        )
+
+    stored_ref, safe_name, byte_size = await storage_provider.save_registration_document(
+        file, event_id=event.id
+    )
+    return {"file_ref": stored_ref, "file_name": safe_name, "size": byte_size}

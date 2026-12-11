@@ -246,9 +246,14 @@ export async function downloadTicketQrPdf({
     const rowsToRender = entries.slice(0, 10);
     const rowTopStart = sectionTop;
     const preparedRows = rowsToRender.map(([, entry]) => {
-      const valueText = Array.isArray(entry.value)
-        ? entry.value.join(", ")
-        : String(entry.value || "—");
+      const valueText =
+        entry.field_type === "file_upload"
+          ? entry.value
+            ? `${entry.file_name || "Attachment"} (Uploaded)`
+            : "—"
+          : Array.isArray(entry.value)
+            ? entry.value.join(", ")
+            : String(entry.value || "—");
       const wrappedVal = doc.splitTextToSize(valueText || "—", cardWidth - 75) as string[];
       return {
         label: entry.label,

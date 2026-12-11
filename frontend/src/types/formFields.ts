@@ -7,7 +7,8 @@ export type FormFieldType =
   | "dropdown"
   | "radio"
   | "checkbox"
-  | "date";
+  | "date"
+  | "file_upload";
 
 export interface FormFieldConfig {
   id?: number;
@@ -30,4 +31,5 @@ export const FIELD_TYPE_OPTIONS: { value: FormFieldType; label: string }[] = [
   { value: "radio", label: "Radio Buttons" },
   { value: "checkbox", label: "Checkboxes" },
   { value: "date", label: "Date" },
+  { value: "file_upload", label: "File Upload (PDF / Image, max 5 MB)" },
 ];

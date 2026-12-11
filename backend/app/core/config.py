@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:5173"
 
     UPLOAD_DIR: str = "uploads"
+    PRIVATE_UPLOAD_DIR: str = "private_uploads"
     MAX_UPLOAD_SIZE_MB: int = 5
 
     SMTP_HOST: str = ""
@@ -41,6 +42,13 @@ class Settings(BaseSettings):
     @property
     def upload_path(self) -> Path:
         path = Path(self.UPLOAD_DIR)
+        if not path.is_absolute():
+            path = BACKEND_DIR / path
+        return path
+
+    @property
+    def private_upload_path(self) -> Path:
+        path = Path(self.PRIVATE_UPLOAD_DIR)
         if not path.is_absolute():
             path = BACKEND_DIR / path
         return path

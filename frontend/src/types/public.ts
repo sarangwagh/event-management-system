@@ -24,6 +24,7 @@ export interface SubmittedFieldEntry {
   label: string;
   field_type: string;
   value: string | string[];
+  file_name?: string | null;
 }
 
 export interface RegistrationConfirmation {

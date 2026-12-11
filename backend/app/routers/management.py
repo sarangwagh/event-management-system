@@ -3,8 +3,8 @@ from datetime import UTC, date, datetime, time
 import io
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from app.models.ticket_category import TicketCategory
 from app.routers.events import _to_event_summary
 from app.schemas.management import EventManagementOut, ParticipantOut
 from app.schemas.tickets import TicketCategoryOut
+from app.services.storage import storage_provider
 
 router = APIRouter(prefix="/api/events/{event_id}", tags=["management"])
 
@@ -195,7 +196,10 @@ def export_participants_csv(
         dynamic_values: list[str] = []
         for key in column_keys:
             entry = reg.form_responses.get(key)
-            val = entry.get("value") if isinstance(entry, dict) else entry
+            if isinstance(entry, dict):
+                val = entry.get("file_name") if entry.get("field_type") == "file_upload" else entry.get("value")
+            else:
+                val = entry
             dynamic_values.append(_sanitize_csv_cell(val))
 
         writer.writerow(
@@ -216,4 +220,34 @@ def export_participants_csv(
         iter([csv_bytes]),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{safe_slug}-participants.csv"'},
+    )
+
+
+_EXT_MIME_MAP = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
+
+
+@router.get("/files/{file_ref}")
+def download_registration_file(
+    file_ref: str,
+    event: Event = Depends(get_owned_event),
+) -> FileResponse:
+    """Serve a private participant form attachment strictly to the owning organization."""
+    file_path = storage_provider.get_registration_document_path(event.id, file_ref)
+    if not file_path:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Attachment not found.",
+        )
+    media_type = _EXT_MIME_MAP.get(file_path.suffix.lower(), "application/octet-stream")
+    return FileResponse(
+        path=file_path,
+        media_type=media_type,
+        filename=file_path.name,
+        headers={"X-Content-Type-Options": "nosniff"},
     )

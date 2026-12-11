@@ -332,9 +332,14 @@ export function RegistrationConfirmationPage() {
               </h2>
               <dl className="divide-y rounded-2xl border bg-white">
                 {Object.entries(confirmation.form_responses).map(([key, entry]) => {
-                  const formatted = Array.isArray(entry.value)
-                    ? entry.value.join(", ")
-                    : String(entry.value || "—");
+                  const formatted =
+                    entry.field_type === "file_upload"
+                      ? entry.value
+                        ? `${entry.file_name || "Attachment"} (Uploaded)`
+                        : "—"
+                      : Array.isArray(entry.value)
+                        ? entry.value.join(", ")
+                        : String(entry.value || "—");
                   return (
                     <div
                       key={key}

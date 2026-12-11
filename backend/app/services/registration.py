@@ -14,6 +14,7 @@ from app.models.event import Event
 from app.models.form_field import FormField
 from app.models.registration import Registration
 from app.models.ticket_category import TicketCategory
+from app.services.storage import REGISTRATION_FILE_REF_RE, storage_provider
 
 _email_adapter = TypeAdapter(EmailStr)
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -62,6 +63,7 @@ def compute_availability(
 def validate_dynamic_responses(
     form_fields: list[FormField],
     raw_responses: dict[str, Any],
+    event_id: int | None = None,
 ) -> tuple[dict[str, Any], dict[str, str]]:
     """Validate submitted answers against dynamic form fields and return structured snapshots + errors."""
     field_errors: dict[str, str] = {}
@@ -145,6 +147,26 @@ def validate_dynamic_responses(
             except ValueError:
                 field_errors[field.field_key] = "Please enter a valid date (YYYY-MM-DD)."
                 continue
+        elif field.field_type == "file_upload":
+            raw_ref, _, raw_name = str_val.partition("|")
+            stored_ref = raw_ref.strip()
+            if (
+                not REGISTRATION_FILE_REF_RE.match(stored_ref)
+                or event_id is None
+                or storage_provider.get_registration_document_path(event_id, stored_ref) is None
+            ):
+                field_errors[field.field_key] = (
+                    "Please upload a valid PDF or image file (max 5 MB)."
+                )
+                continue
+            safe_name = re.sub(r"[^a-zA-Z0-9._ \-]", "_", raw_name).strip("._ ")[:120]
+            structured[field.field_key] = {
+                "label": field.label,
+                "field_type": field.field_type,
+                "value": stored_ref,
+                "file_name": safe_name or stored_ref,
+            }
+            continue
 
         structured[field.field_key] = {
             "label": field.label,
@@ -248,7 +270,9 @@ def register_participant_atomic(
             .order_by(FormField.order_index.asc(), FormField.id.asc())
         )
     )
-    structured, field_errors = validate_dynamic_responses(form_fields, raw_responses)
+    structured, field_errors = validate_dynamic_responses(
+        form_fields, raw_responses, event_id=event.id
+    )
     if field_errors:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

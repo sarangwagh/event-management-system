@@ -46,3 +46,32 @@ export async function downloadParticipantsCsv(
   anchor.remove();
   URL.revokeObjectURL(url);
 }
+
+export async function openProtectedRegistrationFile(
+  eventId: number | string,
+  fileRef: string,
+  downloadName?: string
+): Promise<void> {
+  const token = getStoredToken();
+  const response = await fetch(
+    `${API_BASE_URL}/api/events/${eventId}/files/${encodeURIComponent(fileRef)}`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    }
+  );
+  if (!response.ok) {
+    throw new ApiError("Unable to load attachment.", response.status);
+  }
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const opened = window.open(objectUrl, "_blank", "noopener,noreferrer");
+  if (!opened) {
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = downloadName || fileRef;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}

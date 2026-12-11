@@ -20,7 +20,11 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { deleteEvent, updateEventStatus } from "@/api/events";
-import { downloadParticipantsCsv, fetchEventManagement } from "@/api/management";
+import {
+  downloadParticipantsCsv,
+  fetchEventManagement,
+  openProtectedRegistrationFile,
+} from "@/api/management";
 import { AppShell } from "@/components/layout/AppShell";
 import { AlertBanner } from "@/components/ui/alert-banner";
 import { Badge } from "@/components/ui/badge";
@@ -686,13 +690,47 @@ export function EventManagementPage() {
             <CardContent>
               <dl className="divide-y rounded-xl border">
                 {Object.entries(selectedParticipant.form_responses).map(([key, entry]) => {
-                  const formatted = Array.isArray(entry.value)
-                    ? entry.value.join(", ")
-                    : String(entry.value || "—");
+                  const isFile = entry.field_type === "file_upload" && typeof entry.value === "string" && entry.value;
+                  const formatted = isFile
+                    ? entry.file_name || String(entry.value)
+                    : Array.isArray(entry.value)
+                      ? entry.value.join(", ")
+                      : String(entry.value || "—");
                   return (
-                    <div key={key} className="flex flex-col gap-1 px-4 py-2.5 text-sm sm:flex-row sm:justify-between sm:gap-4">
+                    <div key={key} className="flex flex-col gap-1 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                       <dt className="font-medium text-slate-600">{entry.label}</dt>
-                      <dd className="text-slate-900 sm:text-right">{formatted || "—"}</dd>
+                      <dd className="text-slate-900 sm:text-right">
+                        {isFile ? (
+                          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                            <span className="max-w-[200px] truncate text-xs text-slate-600">
+                              {formatted}
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                openProtectedRegistrationFile(
+                                  event!.id,
+                                  String(entry.value),
+                                  entry.file_name ?? undefined
+                                ).catch((err) =>
+                                  setError(
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Failed to open participant attachment"
+                                  )
+                                );
+                              }}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              View File
+                            </Button>
+                          </div>
+                        ) : (
+                          formatted || "—"
+                        )}
+                      </dd>
                     </div>
                   );
                 })}

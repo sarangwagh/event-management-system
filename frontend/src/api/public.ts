@@ -18,3 +18,18 @@ export function submitPublicRegistration(
     }
   );
 }
+
+export async function uploadPublicFormDocument(
+  slug: string,
+  file: File
+): Promise<{ file_ref: string; file_name: string; size: number }> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiRequest<{ file_ref: string; file_name: string; size: number }>(
+    `/api/public/events/${encodeURIComponent(slug)}/upload`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+}

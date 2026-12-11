@@ -1,5 +1,5 @@
 import { Calendar, Check, Clock, Loader2, Lock, MapPin, Ticket, X } from "lucide-react";
-import type { FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 import { createPortal } from "react-dom";
 import { DynamicFormFields } from "@/components/public/DynamicFormFields";
 import { AlertBanner } from "@/components/ui/alert-banner";
@@ -63,6 +63,8 @@ export function RegistrationDialogModal({
   previewMode = false,
   zIndexClass = "z-50",
 }: RegistrationDialogModalProps) {
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+
   if (!open) return null;
 
   const surfaceClass = isDark
@@ -281,6 +283,9 @@ export function RegistrationDialogModal({
                       errors={fieldErrors}
                       onChange={onChange}
                       onBlur={onBlur}
+                      eventSlug={event.slug}
+                      previewMode={previewMode}
+                      onUploadBusyChange={setUploadingAttachment}
                     />
                   )}
                 </div>
@@ -297,7 +302,7 @@ export function RegistrationDialogModal({
                     type="submit"
                     className="h-11 w-full rounded-xl text-sm font-bold text-white shadow-lg transition-opacity hover:opacity-95"
                     style={{ backgroundColor: primaryColor }}
-                    disabled={previewMode || submitting}
+                    disabled={previewMode || submitting || uploadingAttachment}
                   >
                     {previewMode ? (
                       "Submission Disabled in Preview"
