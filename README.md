@@ -2,6 +2,12 @@
 
 A full-stack, multi-tenant web application where organizations register, create events, build custom no-code event landing pages, configure dynamic registration forms and free ticket categories, publish public event links, collect participant registrations, and manage or export attendee records from an analytics dashboard.
 
+## Demo Walkthrough
+
+[![Watch the EventCraft Demo Walkthrough](https://img.youtube.com/vi/0F73r25fQ_M/hqdefault.jpg)](https://youtu.be/0F73r25fQ_M)
+
+> **[Watch the full demo walkthrough on YouTube](https://youtu.be/0F73r25fQ_M)**
+
 ---
 
 ## Tech Stack & Architecture Rationale
