@@ -1,8 +1,10 @@
 import asyncio
+import base64
 from email.message import EmailMessage
 from typing import Any
 
 import aiosmtplib
+import httpx
 import pytest
 
 from app.core.config import settings
@@ -18,6 +20,7 @@ def test_send_confirmation_email_renders_custom_branding_and_escapes_html(
         captured["msg"] = msg
         captured["kwargs"] = kwargs
 
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "")
     monkeypatch.setattr(settings, "SMTP_HOST", "smtp-relay.brevo.com")
     monkeypatch.setattr(settings, "SMTP_PORT", 587)
     monkeypatch.setattr(settings, "SMTP_USER", "c7cda7001@smtp-brevo.com")
@@ -100,3 +103,59 @@ def test_send_confirmation_email_renders_custom_branding_and_escapes_html(
     width = int.from_bytes(qr_png[16:20], "big")
     height = int.from_bytes(qr_png[20:24], "big")
     assert width == height == 162
+
+
+def test_send_confirmation_email_uses_brevo_https_api_when_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Any] = {}
+
+    class FakeResponse:
+        is_success = True
+        status_code = 201
+        text = '{"messageId":"<msg-123@brevo>"}'
+
+    class FakeAsyncClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> "FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def post(self, url: str, headers: dict[str, str], json: dict[str, Any]) -> FakeResponse:
+            captured["url"] = url
+            captured["headers"] = headers
+            captured["json"] = json
+            return FakeResponse()
+
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "xkeysib-test-api-key")
+    monkeypatch.setattr(settings, "EMAIL_FROM", "verified@example.org")
+    monkeypatch.setattr(httpx, "AsyncClient", FakeAsyncClient)
+
+    asyncio.run(
+        email_service.send_registration_confirmation_email(
+            to_email="attendee@example.com",
+            participant_name="Sarang Wagh",
+            event_name="TechFest 2027",
+            event_date="2027-07-15",
+            event_time="09:30 - 17:00",
+            venue="Grand Hall",
+            mode="offline",
+            ticket_category_name="General",
+            registration_code="REG-FA2A66FBC5",
+            organization_name="Campus Tech Collective",
+        )
+    )
+
+    assert captured["url"] == "https://api.brevo.com/v3/smtp/email"
+    assert captured["headers"]["api-key"] == "xkeysib-test-api-key"
+    payload = captured["json"]
+    assert payload["sender"] == {"name": "Campus Tech Collective", "email": "verified@example.org"}
+    assert payload["to"] == [{"email": "attendee@example.com", "name": "Sarang Wagh"}]
+    assert len(payload["attachment"]) == 1
+    assert payload["attachment"][0]["name"] == "ticket-qr-reg-fa2a66fbc5.png"
+    assert base64.b64decode(payload["attachment"][0]["content"]).startswith(b"\x89PNG\r\n\x1a\n")
+    assert 'src="cid:ticket-qr-reg-fa2a66fbc5.png"' in payload["htmlContent"]

@@ -1,3 +1,4 @@
+import base64
 from datetime import date
 from email.message import EmailMessage
 from email.utils import formataddr
@@ -7,6 +8,7 @@ import logging
 import re
 
 import aiosmtplib
+import httpx
 import segno
 
 from app.core.config import settings
@@ -256,26 +258,89 @@ async def send_registration_confirmation_email(
     plain_lines.extend(["", "Present your Ticket QR or Registration ID at event check-in."])
     plain_body = "\n".join(plain_lines) + "\n"
 
+    safe_qr_slug = re.sub(r"[^a-zA-Z0-9_-]", "", registration_code).lower() or "pass"
+    qr_filename = f"ticket-qr-{safe_qr_slug}.png"
+    qr_cid = f"ticket-qr-{safe_qr_slug}@eventcraft"
+    qr_png_bytes = _generate_ticket_qr_png(registration_code)
+
+    brevo_api_key = settings.BREVO_API_KEY.strip().strip('"').strip("'")
+    sender_email = settings.EMAIL_FROM.strip().strip('"').strip("'")
+
+    if brevo_api_key:
+        html_body = _build_confirmation_html(
+            participant_name=participant_name,
+            event_name=event_name,
+            display_date=display_date,
+            event_time=event_time,
+            venue=venue,
+            mode=mode,
+            ticket_category_name=ticket_category_name,
+            registration_code=registration_code,
+            qr_cid=qr_filename,
+            organization_name=safe_org,
+            primary_color=safe_primary,
+            accent_color=safe_accent,
+            contact_info=contact_info,
+        )
+        payload = {
+            "sender": {"name": safe_org, "email": sender_email},
+            "to": [{"email": to_email, "name": participant_name}],
+            "subject": subject,
+            "textContent": plain_body,
+            "htmlContent": html_body,
+            "attachment": [
+                {
+                    "content": base64.b64encode(qr_png_bytes).decode("ascii"),
+                    "name": qr_filename,
+                }
+            ],
+        }
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.post(
+                    "https://api.brevo.com/v3/smtp/email",
+                    headers={
+                        "api-key": brevo_api_key,
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                    json=payload,
+                )
+            if response.is_success:
+                logger.info(
+                    "Confirmation email queued via Brevo HTTPS API (from=%s, to=%s): %s",
+                    sender_email,
+                    to_email,
+                    response.text,
+                )
+            else:
+                logger.warning(
+                    "Brevo HTTPS API error (%s) for %s: %s",
+                    response.status_code,
+                    to_email,
+                    response.text,
+                )
+        except Exception:
+            logger.exception("Failed to send confirmation email via Brevo HTTPS API to %s", to_email)
+        return
+
     if not settings.SMTP_HOST:
         logger.info(
-            "SMTP_HOST not configured; dev confirmation email preview -> to=%s subject=%r\n%s",
+            "SMTP_HOST and BREVO_API_KEY not configured; dev confirmation email preview -> to=%s subject=%r\n%s",
             to_email,
             subject,
             plain_body,
         )
         return
 
-    if settings.EMAIL_FROM.strip().lower().endswith(".local"):
+    if sender_email.lower().endswith(".local"):
         logger.warning(
             "EMAIL_FROM=%r uses a .local address; relays like Brevo require a verified sender address to deliver mail.",
-            settings.EMAIL_FROM,
+            sender_email,
         )
 
-    qr_cid = f"ticket-qr-{re.sub(r'[^a-zA-Z0-9_-]', '', registration_code).lower() or 'pass'}@eventcraft"
-    qr_png_bytes = _generate_ticket_qr_png(registration_code)
-
     msg = EmailMessage()
-    msg["From"] = formataddr((safe_org, settings.EMAIL_FROM))
+    msg["From"] = formataddr((safe_org, sender_email))
     msg["To"] = to_email
     msg["Subject"] = subject
     msg.set_content(plain_body)
